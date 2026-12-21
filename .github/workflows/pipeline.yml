@@ -31,7 +31,7 @@ jobs:
   checks:
     name: Checks
     if: github.event_name != 'pull_request_target'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v4
       - name: Use Bun
@@ -40,16 +40,20 @@ jobs:
           bun-version: latest
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Install Playwright browser
+        run: bunx playwright install --with-deps chromium
       - name: Typecheck and test
         run: bun run test
       - name: Build
         run: bun run build
+      - name: End-to-end tests
+        run: bun run test:e2e
 
   deploy:
     name: Deploy to GitHub Pages
     needs: checks
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     # GitHub Pages deployment needs these permissions; everything else stays read-only.
     permissions:
       contents: read
@@ -85,7 +89,7 @@ jobs:
       github.event_name == 'pull_request_target' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       startsWith(github.event.pull_request.head.ref, 'dependabot/')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 20
     # Merging and re-dispatching the pipeline; this job never checks out PR code.
     permissions:

@@ -6,8 +6,9 @@
   "scripts": {
     "typecheck": "bunx tsc --noEmit",
     "test": "bunx tsc --noEmit && bun test",
-    "start": "bun run scripts/dev-server.ts --open",
-    "dev": "bun run scripts/dev-server.ts",
+    "test:e2e": "playwright test",
+    "start": "bun run build && bun run scripts/serve.ts --open",
+    "dev": "bun run scripts/dev.ts",
     "build": "bun build ./src/main.ts --outdir ./pages --minify --target browser",
     "d": "git pull && bun outdated && bun update && bun test && bun run build && git status"
   },
@@ -22,6 +23,7 @@
   },
   "homepage": "https://github.com/adrianscheit/web-modbus#readme",
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/bun": "^1.5.0",
     "@types/w3c-web-serial": "^1.0.9",
     "typescript": "^7.1.2"

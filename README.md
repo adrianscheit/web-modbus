@@ -84,7 +84,7 @@ Links to the official specification documents published by the Modbus Organizati
 Check the Modbus Organization site for the current official versions and terms before reusing or redistributing any specification document.
 
 ### TODO
-- unit testing for the DOM layer (`src/dom.ts`, `src/main.ts`) (decoding, framing, frame model, watched address extraction and CSV-safe formatting are covered with `bun test --coverage`)
+- deeper unit testing for the DOM layer (`src/dom.ts`, `src/main.ts`) (decoding, framing, frame model, watched address extraction and CSV-safe formatting are covered with `bun test --coverage`; the main browser flows, including simulation RTU/ASCII, watched addresses, CSV download, the Web Serial fallback and a mocked Web Serial port, are covered by Playwright end-to-end tests)
 
 ### Security
 `pages/index.html` sets a strict Content-Security-Policy (no inline scripts or styles) and a `no-referrer` referrer policy via `<meta>` tags.
@@ -95,20 +95,24 @@ Requires [Bun](https://bun.sh/).
 
 ```sh
 bun install # dependencies
-bun test # tests
-bun run test # typecheck + tests
-bun test --coverage # tests with coverage
+bun test # unit tests
+bun run test # typecheck + unit tests
+bun test --coverage # unit tests with coverage
+bunx playwright install chromium # one-time browser download for E2E tests (use --with-deps on Linux CI)
+bun run test:e2e # Playwright E2E tests (builds the bundle and starts the dev server on port 4173)
 bun run build # bundle src/main.ts -> pages/main.js
-bun start # serve pages on http://localhost:8080 and open the browser
-bun run dev # same server with live reload, without opening a browser (set PORT to change port)
+bun start # build and serve pages on http://localhost:8080, then open the browser
+bun run dev # rebuild pages/main.js on change and serve pages/ (set PORT to change port)
 ```
 
-Both `bun start` and `bun run dev` serve `pages/` via Bun's built-in HTTP server with a small Server-Sent Events live-reload endpoint (no `http-server` needed). They rebuild `pages/main.js` when `src/` changes and reload the browser when `src/` or non-generated files in `pages/` change. No extra dependencies or inline scripts are used, so the page CSP stays strict; the live-reload script is injected only by the dev server as a same-origin external script. `pages/index.html` loads the generated bundle with a `?v=` query: bump it whenever `main.js` and the HTML contract change (table columns, form fields, options) so browsers do not mix an older cached bundle with the updated page.
+`scripts/serve.ts` is a minimal static server for `pages/` with no build step, watchers or injected scripts, so `bun start`, `bun run dev` and the Playwright e2e server all serve the same production-like files (and the page CSP stays strict). `bun run dev` runs `bun build --watch` alongside `bun --hot scripts/serve.ts`; changes to `src/` rebuild `pages/main.js`, but there is no browser HMR/live reload, so refresh the browser manually. `pages/index.html` loads the generated bundle with a `?v=` query: bump it whenever `main.js` and the HTML contract change (table columns, form fields, options) so browsers do not mix an older cached bundle with the updated page.
 
-Project layout: browser code is in `src/`, unit tests are in `tests/`, local dev/tooling scripts are in `scripts/`, and the deployable static site is `pages/`.
+Playwright tests live in `e2e/` as `*.e2e.ts` (not `*.spec.ts`, so Bun's test runner does not pick them up). They use the built-in simulation mode for the main Modbus RTU/ASCII flows, so no serial hardware is needed; the Web Serial path is covered with a test-only mocked `navigator.serial` injected before page load, plus a test that hides `navigator.serial` to verify the unsupported-browser fallback.
+
+Project layout: browser code is in `src/`, unit tests are in `tests/`, Playwright end-to-end tests are in `e2e/`, local dev/tooling scripts are in `scripts/`, and the deployable static site is `pages/`.
 
 ### Continuous integration and deployment
-GitHub Actions runs `bun run test` (typecheck + tests) and `bun run build` for every pull request and push to `main` (`.github/workflows/pipeline.yml`). Push and manually dispatched runs on `main` that pass the checks are deployed to GitHub Pages. Dependabot keeps the Bun lockfile and GitHub Actions versions up to date (`.github/dependabot.yml`); when a Dependabot pull request passes the checks, the pipeline's `auto-merge` job squash-merges it and dispatches a new pipeline run to deploy the result. Only pull requests authored by `dependabot[bot]` from `dependabot/*` branches are auto-merged. The auto-merge job runs in the base branch context (`pull_request_target`) only to obtain a write token, waits for the normal `pull_request` `Checks` result on the PR head commit, and never checks out or executes PR code.
+GitHub Actions runs `bun run test` (typecheck + tests), `bun run build` and `bun run test:e2e` for every pull request and push to `main` (`.github/workflows/pipeline.yml`). Push and manually dispatched runs on `main` that pass the checks are deployed to GitHub Pages. Dependabot keeps the Bun lockfile and GitHub Actions versions up to date (`.github/dependabot.yml`); when a Dependabot pull request passes the checks, the pipeline's `auto-merge` job squash-merges it and dispatches a new pipeline run to deploy the result. Only pull requests authored by `dependabot[bot]` from `dependabot/*` branches are auto-merged. The auto-merge job runs in the base branch context (`pull_request_target`) only to obtain a write token, waits for the normal `pull_request` `Checks` result on the PR head commit, and never checks out or executes PR code.
 
 Contributors and AI agents should also follow [AGENTIC.md](AGENTIC.md) for security, protocol-quality and testing practices.
 

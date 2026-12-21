@@ -28,7 +28,9 @@ This repository is a small, static, browser-based Modbus RTU/ASCII sniffer. It h
   - Cover valid frames, malformed input, minimum/maximum boundaries, overflow, fragmentation, noise recovery and reconvergence.
   - Use fake timers for timeout tests and clean them up in `afterEach`/end of test; avoid real sleeps.
   - Keep 100% function/line coverage for the pure protocol modules (`bun test --coverage`).
-- **Build artifact and tooling**: `pages/main.js` is generated and gitignored. Do not edit it by hand; update `src/` and run `bun run build`. Browser code lives in `src/`, unit tests in `tests/`, and local tooling such as `scripts/dev-server.ts` in `scripts/` (not bundled or deployed).
+  - Place Playwright tests in `e2e/` named `*.e2e.ts` (so `bun test` does not run them) and use `@playwright/test`. Prefer simulation mode for hardware-free browser flows. Do not add production test hooks: for Web Serial coverage, mock `navigator.serial` only from the test via `page.addInitScript`, or hide it to verify the fallback.
+  - Keep E2E assertions independent of real timers/background polling where possible (disable simulated background traffic for deterministic rows); never require a physical serial device.
+- **Build artifact and tooling**: `pages/main.js` is generated and gitignored. Do not edit it by hand; update `src/` and run `bun run build`. Browser code lives in `src/`, unit tests in `tests/`, Playwright end-to-end tests in `e2e/`, and local tooling such as `scripts/serve.ts` and `scripts/dev.ts` in `scripts/` (not bundled or deployed).
 - **Docs and examples**: update `README.md`, `AGENTIC.md` and, when protocol behavior changes, the manual examples in `scripts/inline-int-example.ts`. Keep existing code style (4 spaces, semicolons, imports without spaces inside braces).
 
 ## Required validation before finishing
@@ -37,6 +39,7 @@ This repository is a small, static, browser-based Modbus RTU/ASCII sniffer. It h
 bun run test        # tsc --noEmit + bun test
 bun test --coverage # protocol modules should remain at 100% lines/functions
 bun run build       # verify browser bundle builds
+bun run test:e2e    # Playwright E2E tests (requires Chromium; builds bundle + starts dev server)
 git status/diff     # confirm only intended files changed, no generated/secrets
 ```
 
@@ -44,7 +47,8 @@ git status/diff     # confirm only intended files changed, no generated/secrets
 
 - Browser/Web Serial is not real-time: t3.5 is approximated with a 1 ms guard and t1.5 violations cannot be detected reliably.
 - RTU CRC-based resync is tolerant by design and can theoretically produce a CRC-collision false positive in heavy noise.
-- DOM-coupled modules (`src/dom.ts`, `src/main.ts`) require a browser `document` at import time and are not unit-tested under Bun; keep protocol decoding and frame formatting in the pure modules (`src/data-field-strategy.ts`, `src/function-codes.ts`, `src/frame.ts`, `src/mode/*`, `src/send-frame.ts`) so it stays testable.
+- DOM-coupled modules (`src/dom.ts`, `src/main.ts`) require a browser `document` at import time and are not unit-tested under Bun; keep protocol decoding and frame formatting in the pure modules (`src/data-field-strategy.ts`, `src/function-codes.ts`, `src/frame.ts`, `src/mode/*`, `src/send-frame.ts`) so it stays testable. Browser flows are covered by Playwright tests in `e2e/`.
+- Playwright's Chromium has no usable fake Web Serial device flag; Web Serial E2E coverage relies on a test-only `navigator.serial` mock (and simulation mode covers the protocol/UI path without serial ports).
 
 ## References
 
