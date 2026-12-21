@@ -21,21 +21,24 @@ Dom.setupFunctionCodeSelect();
 Dom.setupWatchForm();
 Dom.setupSimulationInfo(createDefaultSimulatedNetwork().slaves);
 
-Dom.watchForm.submit = (formData) => {
-    Dom.clearError();
-    Dom.clearSuccess();
-    try {
-        addAddressWatch({
-            label: formData.label,
-            slaveAddress: formData.slaveAddress,
-            address: formData.address,
-            format: formData.format,
-        });
-        Dom.watchForm.setFormData({label: '', slaveAddress: '', address: ''});
-    } catch (e: any) {
-        Dom.reportError(e?.message || String(e));
-    }
-};
+const watchForm = Dom.watchForm;
+if (watchForm) {
+    watchForm.submit = (formData) => {
+        Dom.clearError();
+        Dom.clearSuccess();
+        try {
+            addAddressWatch({
+                label: formData.label,
+                slaveAddress: formData.slaveAddress,
+                address: formData.address,
+                format: formData.format,
+            });
+            watchForm.setFormData({label: '', slaveAddress: '', address: ''});
+        } catch (e: any) {
+            Dom.reportError(e?.message || String(e));
+        }
+    };
+}
 
 const getModeReport = (bytes: number[], type: ReportType): void =>
     insertFrameRow(new Frame(bytes, type, getDecodeOptions()));

@@ -101,7 +101,7 @@ bun start # serve pages on http://localhost:8080 and open the browser
 bun run dev # same server with live reload, without opening a browser (set PORT to change port)
 ```
 
-Both `bun start` and `bun run dev` serve `pages/` via Bun's built-in HTTP server with a small Server-Sent Events live-reload endpoint (no `http-server` needed). They rebuild `pages/main.js` when `src/` changes and reload the browser when `src/` or non-generated files in `pages/` change. No extra dependencies or inline scripts are used, so the page CSP stays strict; the live-reload script is injected only by the dev server as a same-origin external script.
+Both `bun start` and `bun run dev` serve `pages/` via Bun's built-in HTTP server with a small Server-Sent Events live-reload endpoint (no `http-server` needed). They rebuild `pages/main.js` when `src/` changes and reload the browser when `src/` or non-generated files in `pages/` change. No extra dependencies or inline scripts are used, so the page CSP stays strict; the live-reload script is injected only by the dev server as a same-origin external script. `pages/index.html` loads the generated bundle with a `?v=` query: bump it whenever `main.js` and the HTML contract change (table columns, form fields, options) so browsers do not mix an older cached bundle with the updated page.
 
 Project layout: browser code is in `src/`, unit tests are in `tests/`, local dev/tooling scripts are in `scripts/`, and the deployable static site is `pages/`.
 

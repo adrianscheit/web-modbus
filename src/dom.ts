@@ -223,7 +223,10 @@ export class Dom {
     static readonly successText = new DomText(document.querySelector('p.success')!);
     static readonly serialForm = new DomForm<ConnectionFormData>(document.querySelector('form[name=serial]')!);
     static readonly sendForm = new DomForm<SendFormData>(document.querySelector('form[name=send]')!);
-    static readonly watchForm = new DomForm<WatchFormData>(document.querySelector('form[name=watch]')!);
+    static readonly watchForm: DomForm<WatchFormData> | undefined = (() => {
+        const form = document.querySelector<HTMLFormElement>('form[name=watch]');
+        return form ? new DomForm<WatchFormData>(form) : undefined;
+    })();
     static readonly downloadSnifferButton = document.getElementById('downloadSnifferButton')!;
     static readonly clearSnifferButton = document.getElementById('clearSnifferButton')!;
     static readonly disconnectButton = document.getElementById('disconnectButton') as HTMLButtonElement;
@@ -237,8 +240,8 @@ export class Dom {
     private static readonly simulationInfo = document.getElementById('simulationInfo')!;
     private static readonly simulateTrafficRow = document.getElementById('simulateTrafficRow')!;
     private static readonly simulatedDevicesList = document.getElementById('simulatedDevices')!;
-    private static readonly watchFormatSelect = document.querySelector('select[name=format]') as HTMLSelectElement;
-    private static readonly watchList = document.getElementById('watchList')!;
+    private static readonly watchFormatSelect = document.querySelector<HTMLSelectElement>('select[name=format]');
+    private static readonly watchList = document.getElementById('watchList');
 
     static reportError(error?: any): void {
         console.error(error);
@@ -274,19 +277,26 @@ export class Dom {
     }
 
     static setupWatchForm(): void {
-        this.watchFormatSelect.replaceChildren();
-        WATCH_FORMATS.forEach((format) => {
-            const option = document.createElement('option');
-            option.value = format;
-            option.appendChild(document.createTextNode(format));
-            this.watchFormatSelect.appendChild(option);
-        });
-        this.watchFormatSelect.value = 'Uint16';
+        const formatSelect = this.watchFormatSelect;
+        if (formatSelect) {
+            formatSelect.replaceChildren();
+            WATCH_FORMATS.forEach((format) => {
+                const option = document.createElement('option');
+                option.value = format;
+                option.appendChild(document.createTextNode(format));
+                formatSelect.appendChild(option);
+            });
+            formatSelect.value = 'Uint16';
+        }
         this.renderWatchList();
     }
 
     static renderWatchList(): void {
-        this.watchList.replaceChildren();
+        const watchList = this.watchList;
+        if (!watchList) {
+            return;
+        }
+        watchList.replaceChildren();
         watchMatcher.list.forEach((watch, index) => {
             const item = document.createElement('li');
             const description = document.createElement('span');
@@ -301,9 +311,9 @@ export class Dom {
             removeButton.addEventListener('click', () => removeAddressWatch(index));
             item.appendChild(description);
             item.appendChild(removeButton);
-            this.watchList.appendChild(item);
+            watchList.appendChild(item);
         });
-        this.watchList.hidden = watchMatcher.list.length === 0;
+        watchList.hidden = watchMatcher.list.length === 0;
     }
 
     static setupSimulationInfo(devices: readonly SimulatedDeviceInfo[]): void {

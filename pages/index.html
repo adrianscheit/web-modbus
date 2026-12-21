@@ -192,7 +192,17 @@
                         </label>
                         <label>
                             Data format
-                            <select name="format" required></select>
+                            <select name="format" required>
+                                <option value="Uint8">Uint8</option>
+                                <option value="Int8">Int8</option>
+                                <option value="Uint16" selected>Uint16</option>
+                                <option value="Int16">Int16</option>
+                                <option value="Uint32">Uint32</option>
+                                <option value="Int32">Int32</option>
+                                <option value="Float32">Float32</option>
+                                <option value="Float64">Float64</option>
+                                <option value="Bool">Bool</option>
+                            </select>
                         </label>
                         <button type="submit" class="primary">➕ Add watch</button>
                     </div>
@@ -232,7 +242,9 @@
         </section>
     </main>
 
-    <script src="main.js"></script>
+    <!-- Bump the ?v query whenever main.js changes an HTML contract (table columns, form fields, options)
+         so browsers do not pair a stale cached bundle with the updated page. -->
+    <script src="main.js?v=2"></script>
 </body>
 
 </html>
