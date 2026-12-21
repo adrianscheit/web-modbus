@@ -21,6 +21,15 @@ export const MODBUS_ASCII_START = 0x3A;
 export const MODBUS_ASCII_CR = 0x0D;
 export const MODBUS_ASCII_LF = 0x0A;
 
+// Standard serial-line character framing: RTU sends raw binary (8 data bits),
+// ASCII sends hex characters that fit in 7 bits.
+export const MODBUS_RTU_DATA_BITS = 8;
+export const MODBUS_ASCII_DATA_BITS = 7;
+
+// Standard stop bits: 2 when no parity is used, 1 when parity is used.
+export const MODBUS_STOP_BITS_WITHOUT_PARITY = 2;
+export const MODBUS_STOP_BITS_WITH_PARITY = 1;
+
 const RTU_CHARACTER_BITS = 11;
 const RTU_T35_CHARACTERS = 3.5;
 const RTU_HIGH_BAUD_RATE = 19200;

@@ -92,9 +92,25 @@
                                 <option>odd</option>
                             </select>
                         </label>
+                        <label>
+                            Data bits
+                            <select name="dataBits" required>
+                                <option value="standard">Standard (RTU 8 / ASCII 7)</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                            </select>
+                        </label>
+                        <label>
+                            Stop bits
+                            <select name="stopBits" required>
+                                <option value="standard">Standard (no parity 2 / parity 1)</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                            </select>
+                        </label>
                         <button type="submit" class="primary">🔌 Connect</button>
                     </div>
-                    <p class="hint">Data bits: 8 for RTU, 7 for ASCII. Stop bits: 2 without parity, 1 with parity.</p>
+                    <p class="hint">“Standard” follows the Modbus serial-line values: 8 data bits for RTU, 7 for ASCII; 2 stop bits without parity, 1 with parity. Non-standard bit settings are available for diagnosing misconfigured devices.</p>
                 </fieldset>
             </form>
         </section>

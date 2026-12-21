@@ -6,6 +6,7 @@ import {Frame} from "./frame";
 import {RtuModeStrategy} from "./mode/rtu-mode-strategy";
 import {AsciiModeStrategy} from "./mode/ascii-mode-strategy";
 import {buildSendFrame} from "./send-frame";
+import {resolveSerialLineOptions, type SerialLineOptions} from "./serial-line-options";
 
 const serial: Serial | undefined = navigator.serial;
 if (!serial) {
@@ -109,23 +110,25 @@ const start = async (serialOptions: SerialOptions, mode: ModeStrategy, connectio
 Dom.serialForm.submit = (formData) => {
     Dom.clearError();
     Dom.clearSuccess();
-    const baudRate = Number(formData.baudRate);
-    if (!Number.isFinite(baudRate) || baudRate <= 0) {
-        Dom.reportError(`Invalid baud rate: ${formData.baudRate}`);
+    let resolved: SerialLineOptions;
+    try {
+        resolved = resolveSerialLineOptions(formData);
+    } catch (e: any) {
+        Dom.reportError(e?.message || String(e));
         return;
     }
-    const modeName = formData.mode;
+    const modeName = resolved.mode;
     const serialOptions: SerialOptions = {
-        baudRate,
-        parity: formData.parity,
-        stopBits: formData.parity !== 'none' ? 1 : 2,
-        dataBits: modeName === 'ASCII' ? 7 : 8,
+        baudRate: resolved.baudRate,
+        parity: resolved.parity,
+        stopBits: resolved.stopBits,
+        dataBits: resolved.dataBits,
     };
     let mode: ModeStrategy;
     try {
         mode = modeName === 'ASCII'
             ? new AsciiModeStrategy(getModeReport)
-            : new RtuModeStrategy(getModeReport, baudRate);
+            : new RtuModeStrategy(getModeReport, resolved.baudRate);
     } catch (e: any) {
         Dom.reportError(e?.message || String(e));
         return;

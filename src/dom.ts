@@ -158,6 +158,8 @@ export interface ConnectionFormData {
     mode: 'ASCII' | 'RTU';
     baudRate: string;
     parity: ParityType;
+    dataBits: string;
+    stopBits: string;
 }
 
 export interface SendFormData {

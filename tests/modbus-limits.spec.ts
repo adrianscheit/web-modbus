@@ -1,4 +1,12 @@
-import {MODBUS_ASCII_MAX_ADU_CHARS, MODBUS_MAX_DATA_FIELD_BYTES, modbusRtuT35Ms} from "../src/modbus-limits";
+import {
+    MODBUS_ASCII_DATA_BITS,
+    MODBUS_ASCII_MAX_ADU_CHARS,
+    MODBUS_MAX_DATA_FIELD_BYTES,
+    MODBUS_RTU_DATA_BITS,
+    MODBUS_STOP_BITS_WITHOUT_PARITY,
+    MODBUS_STOP_BITS_WITH_PARITY,
+    modbusRtuT35Ms
+} from "../src/modbus-limits";
 
 describe('modbus-limits', () => {
     describe('modbusRtuT35Ms', () => {
@@ -26,6 +34,18 @@ describe('modbus-limits', () => {
 
         test('defines the maximum data field as 252 bytes', () => {
             expect(MODBUS_MAX_DATA_FIELD_BYTES).toBe(252);
+        });
+    });
+
+    describe('standard serial-line framing', () => {
+        test('defines 8 data bits for RTU and 7 for ASCII', () => {
+            expect(MODBUS_RTU_DATA_BITS).toBe(8);
+            expect(MODBUS_ASCII_DATA_BITS).toBe(7);
+        });
+
+        test('defines 2 stop bits without parity and 1 with parity', () => {
+            expect(MODBUS_STOP_BITS_WITHOUT_PARITY).toBe(2);
+            expect(MODBUS_STOP_BITS_WITH_PARITY).toBe(1);
         });
     });
 });

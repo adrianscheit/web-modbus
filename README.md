@@ -22,6 +22,7 @@ Currently it is without a license, so legally the default policy is applicable (
 
 ### Done
 - opening serial port and disconnecting cleanly
+- serial connection settings default to the Modbus standard (8 data bits for RTU, 7 for ASCII; 2 stop bits without parity, 1 with parity) while allowing non-standard data/stop bit overrides for diagnosing misconfigured devices
 - sniffing functionality
 - sending frames: known function codes are available in a select (with a custom function code option for any value 0-255), the hex data field is validated and framed with CRC (RTU) or LRC (ASCII) automatically
 - UI sections for sending and sniffing are only shown while a serial connection is open
