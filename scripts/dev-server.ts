@@ -126,8 +126,10 @@ const openInBrowser = (url: string): void => {
 };
 
 const port = Number(process.env.PORT ?? 8080);
+const hostname = process.env.HOST ?? '127.0.0.1';
 const server = Bun.serve({
     port,
+    hostname,
     async fetch(request) {
         const url = new URL(request.url);
         if (url.pathname === '/__live-reload.js') {

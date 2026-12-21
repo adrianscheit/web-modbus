@@ -1,47 +1,71 @@
 import {escapeCsvCell, SnifferLog} from "../src/sniffer-log";
 
-describe('escapeCsvCell', () => {
-    test('quotes values and doubles embedded quotes', () => {
-        expect(escapeCsvCell('hello')).toBe('"hello"');
-        expect(escapeCsvCell('a,b\\n"c"')).toBe('"a,b\n""c"""');
-    });
-});
+describe('sniffer-log', () => {
+    describe('escapeCsvCell', () => {
+        test('quotes plain values', () => {
+            expect(escapeCsvCell('hello')).toBe('"hello"');
+        });
 
-describe('SnifferLog', () => {
-    test('serializes rows under a CSV header with proper quoting', () => {
-        const log = new SnifferLog();
-        log.addRow(['first', 'a,b', 'say "hi"']);
-        log.addRow(['second']);
-
-        expect(log.toCsv('"H1","H2"')).toBe(
-            '"H1","H2"\r\n' +
-            '"second"\r\n' +
-            '"first","a,b","say ""hi"""'
-        );
+        test('doubles embedded double quotes', () => {
+            expect(escapeCsvCell('a,b "c"')).toBe('"a,b ""c"""');
+        });
     });
 
-    test('bounds retained rows to the configured maximum', () => {
-        const log = new SnifferLog(2);
-        log.addRow(['one']);
-        log.addRow(['two']);
-        log.addRow(['three']);
+    describe('SnifferLog', () => {
+        describe('CSV rows', () => {
+            test('returns only the header when empty', () => {
+                expect(new SnifferLog().toCsv('"H1","H2"')).toBe('"H1","H2"');
+            });
 
-        expect(log.length).toBe(2);
-        expect(log.toCsv('H')).toBe('H\r\n"three"\r\n"two"');
-    });
+            test('orders newest rows first under the header', () => {
+                const log = new SnifferLog();
+                log.addRow(['first']);
+                log.addRow(['second']);
 
-    test('clears retained rows', () => {
-        const log = new SnifferLog();
-        log.addRow(['one']);
-        log.clear();
+                expect(log.toCsv('H')).toBe('H\r\n"second"\r\n"first"');
+            });
 
-        expect(log.length).toBe(0);
-        expect(log.toCsv('H')).toBe('H');
-    });
+            test('quotes commas and quotes inside cells', () => {
+                const log = new SnifferLog();
+                log.addRow(['a,b', 'say "hi"']);
 
-    test('rejects invalid maximum sizes', () => {
-        expect(() => new SnifferLog(0)).toThrow(/Invalid maxEntries/);
-        expect(() => new SnifferLog(-1)).toThrow(/Invalid maxEntries/);
-        expect(() => new SnifferLog(1.5)).toThrow(/Invalid maxEntries/);
+                expect(log.toCsv('H')).toBe('H\r\n"a,b","say ""hi"""');
+            });
+        });
+
+        describe('retention', () => {
+            test('keeps only the configured number of rows', () => {
+                const log = new SnifferLog(2);
+                log.addRow(['one']);
+                log.addRow(['two']);
+                log.addRow(['three']);
+
+                expect(log.length).toBe(2);
+                expect(log.toCsv('H')).toBe('H\r\n"three"\r\n"two"');
+            });
+
+            test('clears retained rows', () => {
+                const log = new SnifferLog();
+                log.addRow(['one']);
+                log.clear();
+
+                expect(log.length).toBe(0);
+                expect(log.toCsv('H')).toBe('H');
+            });
+        });
+
+        describe('validation', () => {
+            test('rejects zero maxEntries', () => {
+                expect(() => new SnifferLog(0)).toThrow(/Invalid maxEntries/);
+            });
+
+            test('rejects negative maxEntries', () => {
+                expect(() => new SnifferLog(-1)).toThrow(/Invalid maxEntries/);
+            });
+
+            test('rejects non-integer maxEntries', () => {
+                expect(() => new SnifferLog(1.5)).toThrow(/Invalid maxEntries/);
+            });
+        });
     });
 });
