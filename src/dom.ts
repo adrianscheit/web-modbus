@@ -155,11 +155,18 @@ class DomText {
 }
 
 export interface ConnectionFormData {
+    source: string;
     mode: 'ASCII' | 'RTU';
     baudRate: string;
     parity: ParityType;
     dataBits: string;
     stopBits: string;
+}
+
+export interface SimulatedDeviceInfo {
+    readonly address: number;
+    readonly name: string;
+    readonly addressSpace: number;
 }
 
 export interface SendFormData {
@@ -182,6 +189,10 @@ export class Dom {
     private static readonly functionCodeSelect = document.querySelector('select[name=functionCodeChoice]') as HTMLSelectElement;
     private static readonly customFunctionCodeLabel = document.getElementById('customFunctionCodeLabel')!;
     private static readonly customFunctionCode = document.querySelector('input[name=customFunctionCode]') as HTMLInputElement;
+    private static readonly sourceSelect = document.querySelector('select[name=source]') as HTMLSelectElement;
+    private static readonly simulationInfo = document.getElementById('simulationInfo')!;
+    private static readonly simulateTrafficRow = document.getElementById('simulateTrafficRow')!;
+    private static readonly simulatedDevicesList = document.getElementById('simulatedDevices')!;
 
     static reportError(error?: any): void {
         console.error(error);
@@ -214,6 +225,25 @@ export class Dom {
         this.functionCodeSelect.value = '3';
         this.functionCodeSelect.addEventListener('change', () => this.syncFunctionCodeFields(true));
         this.syncFunctionCodeFields();
+    }
+
+    static setupSimulationInfo(devices: readonly SimulatedDeviceInfo[]): void {
+        this.simulatedDevicesList.replaceChildren();
+        devices.forEach((device) => {
+            const item = document.createElement('li');
+            item.appendChild(document.createTextNode(
+                `Slave ${device.address} — ${device.name} (addresses 0-${device.addressSpace - 1}; unwritten values read as 0 / false)`
+            ));
+            this.simulatedDevicesList.appendChild(item);
+        });
+        this.sourceSelect.addEventListener('change', () => this.syncSourceFields());
+        this.syncSourceFields();
+    }
+
+    private static syncSourceFields(): void {
+        const isSimulation = this.sourceSelect.value === 'simulation';
+        this.simulationInfo.hidden = !isSimulation;
+        this.simulateTrafficRow.hidden = !isSimulation;
     }
 
     static fillSendForm(slaveAddress: number, functionCode: number | undefined, hexData: string): void {

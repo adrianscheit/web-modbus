@@ -26,6 +26,24 @@ export const MODBUS_ASCII_LF = 0x0A;
 export const MODBUS_RTU_DATA_BITS = 8;
 export const MODBUS_ASCII_DATA_BITS = 7;
 
+// Slave addressing: 0 is the broadcast address, 1-247 are individual slaves and
+// 248-255 are reserved.
+export const MODBUS_BROADCAST_ADDRESS = 0;
+export const MODBUS_MIN_SLAVE_ADDRESS = 1;
+export const MODBUS_MAX_SLAVE_ADDRESS = 247;
+export const MODBUS_ADDRESS_SPACE_SIZE = 65536;
+
+// Maximum item quantities per request from the Modbus application protocol.
+export const MODBUS_MAX_READ_COILS_QUANTITY = 2000;
+export const MODBUS_MAX_READ_REGISTERS_QUANTITY = 125;
+export const MODBUS_MAX_WRITE_COILS_QUANTITY = 1968;
+export const MODBUS_MAX_WRITE_REGISTERS_QUANTITY = 123;
+
+// Modbus exception response codes.
+export const MODBUS_EXCEPTION_ILLEGAL_FUNCTION = 0x01;
+export const MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS = 0x02;
+export const MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE = 0x03;
+
 // Standard stop bits: 2 when no parity is used, 1 when parity is used.
 export const MODBUS_STOP_BITS_WITHOUT_PARITY = 2;
 export const MODBUS_STOP_BITS_WITH_PARITY = 1;

@@ -1,4 +1,5 @@
 import {
+    parseConnectionSource,
     resolveSerialLineOptions,
     STANDARD_SETTING,
     standardDataBits,
@@ -35,6 +36,20 @@ describe('serial-line-options', () => {
 
         test('uses 1 stop bit with odd parity', () => {
             expect(standardStopBits('odd')).toBe(1);
+        });
+    });
+
+    describe('parseConnectionSource', () => {
+        test('accepts the serial source', () => {
+            expect(parseConnectionSource('serial')).toBe('serial');
+        });
+
+        test('accepts the simulation source', () => {
+            expect(parseConnectionSource('simulation')).toBe('simulation');
+        });
+
+        test('rejects an unknown source', () => {
+            expect(() => parseConnectionSource('tcp')).toThrow('Invalid connection source: tcp');
         });
     });
 

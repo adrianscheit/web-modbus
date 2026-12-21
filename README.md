@@ -29,6 +29,7 @@ Currently it is without a license, so legally the default policy is applicable (
 - handling errors in the incomming data
 - handling fragmentation of the incoming frames
 - protocol-bounded, error-tolerant framing for RTU and ASCII (see below)
+- simulation mode: a local simulated Modbus network (no serial port is opened) with four demo slaves (energy meter, pump controller, valve actuator, temperature sensor), supporting read/write coils, discrete inputs, holding/input registers (FC 01, 02, 03, 04, 05, 06, 0F, 10), Modbus exception responses, broadcast writes, RTU/ASCII framing and optional background master polling traffic
 - registers decoding support for types:
     - Uint8
     - Int8
@@ -45,6 +46,16 @@ This tool is a diagnostic sniffer, so framing is deliberately somewhat tolerant 
 - **RTU**: frames are found by scanning CRC-valid suffixes within a bounded candidate window of the maximum RTU ADU size (256 bytes). Leading garbage is reported as errored, valid frames embedded in noise are recovered, and fragmented or concatenated frames are reassembled. Invalid bytes cannot grow memory without bound. Because the scan is tolerant, CRC collisions in random noise are still possible (CRC is not a cryptographic check); results are a diagnostic aid, not a conformance test.
 - **RTU timing**: the silence timeout is based on the standard t3.5 interval (`3.5 × 11 bits / baud` up to 19200 baud, fixed 1.75 ms above) with a small 1 ms guard for browser timer granularity. Web Serial and JavaScript timers are not real-time, so exact t3.5/t1.5 character timing cannot be guaranteed (also noted on the page).
 - **ASCII**: frames must start with `:` and end with CR LF, use strict hexadecimal digits (lowercase accepted), validate LRC, and contain a payload of 2–254 bytes (address + function code + data). A new `:` resynchronizes after a malformed or incomplete frame, and untrusted input cannot grow the parser buffer beyond protocol bounds.
+
+### Simulation mode
+Select **Connection source → Simulated network (no serial port)** in the connection form to try the app without any hardware. No serial port is requested or opened, and simulation mode also works in browsers without the Web Serial API.
+
+- The simulated bus contains four demo slaves (addresses 1–4, each with a 10 000-item sparse address space; unwritten values read as 0 / false). The devices and their seeded values are listed in the connection form.
+- Frames sent with the send form are handled by the simulated slaves and answered with real Modbus RTU (CRC) or ASCII (LRC) wire frames that are parsed back through the regular sniffer path, so decoding, table entries and CSV export behave as with a serial connection.
+- Supported functions are 01 Read Coils, 02 Read Discrete Inputs, 03 Read Holding Registers, 04 Read Input Registers, 05 Write Single Coil, 06 Write Single Register, 0F Write Multiple Coils and 10 Write Multiple Registers. Unsupported functions and malformed requests return Modbus exception responses; unknown slave addresses and read broadcasts do not respond (like a real bus).
+- Broadcast writes (address 0) are applied to every simulated slave without a response.
+- The **Generate simulated master polling traffic** option periodically polls the demo slaves so the sniffer shows request/response traffic without manual sends.
+- Response delays are approximated from the selected baud rate, and simulated responses are cancelled on disconnect.
 
 ### References
 Links to the official specification documents published by the Modbus Organization (external links only; no standard documents are redistributed in this repository):

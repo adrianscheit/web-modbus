@@ -19,7 +19,7 @@
 <body>
     <header class="app-header">
         <h1>WEB Modbus</h1>
-        <p>Modbus RTU / ASCII sniffer and frame sender over Web Serial.</p>
+        <p>Modbus RTU / ASCII sniffer and frame sender over Web Serial or a simulated network.</p>
     </header>
 
     <details class="notice">
@@ -27,6 +27,7 @@
         <ul>
             <li>This page does not use cookies and does not save any user data.</li>
             <li>This page is not a commercial page. Source code: <a href="https://github.com/adrianscheit/web-modbus" rel="noopener noreferrer">github.com/adrianscheit/web-modbus</a></li>
+            <li>Simulation mode mimics a Modbus network entirely in this page and never opens a serial port.</li>
             <li>The RTU frame end is detected with the standard t3.5 silence timeout approximation. Browsers are not real-time environments, so exact character timing cannot be guaranteed.</li>
         </ul>
     </details>
@@ -39,12 +40,19 @@
     <main>
         <section class="card" id="connectionSection">
             <div class="card-header">
-                <h2>🔌 Serial connection</h2>
+                <h2>🔌 Connection</h2>
                 <button type="button" id="disconnectButton" hidden>⏏️ Disconnect</button>
             </div>
             <form name="serial">
                 <fieldset>
                     <div class="form-row">
+                        <label>
+                            Connection source
+                            <select name="source" required>
+                                <option value="serial">Serial port (Web Serial API)</option>
+                                <option value="simulation">Simulated network (no serial port)</option>
+                            </select>
+                        </label>
                         <label>
                             Modbus mode
                             <select name="mode" required>
@@ -110,7 +118,17 @@
                         </label>
                         <button type="submit" class="primary">🔌 Connect</button>
                     </div>
-                    <p class="hint">“Standard” follows the Modbus serial-line values: 8 data bits for RTU, 7 for ASCII; 2 stop bits without parity, 1 with parity. Non-standard bit settings are available for diagnosing misconfigured devices.</p>
+                    <p class="hint">“Standard” follows the Modbus serial-line values: 8 data bits for RTU, 7 for ASCII; 2 stop bits without parity, 1 with parity. Non-standard bit settings are available for diagnosing misconfigured devices. In simulation mode the selected mode and baud rate are used to encode and pace simulated traffic locally.</p>
+                    <div id="simulationInfo" class="hint" hidden>
+                        <p>Simulation mode mimics a Modbus network entirely in the browser — no serial port is opened. Frames sent with the send form are answered by these simulated slaves using real Modbus RTU/ASCII framing:</p>
+                        <ul id="simulatedDevices"></ul>
+                    </div>
+                    <div id="simulateTrafficRow" class="checkbox-row" hidden>
+                        <label>
+                            <input type="checkbox" name="simulateTraffic" checked />
+                            Generate simulated master polling traffic
+                        </label>
+                    </div>
                 </fieldset>
             </form>
         </section>

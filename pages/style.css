@@ -272,6 +272,19 @@ label:has(> textarea) {
     color: var(--muted);
 }
 
+.hint p {
+    margin: 0 0 0.3rem;
+}
+
+.hint ul {
+    margin: 0.3rem 0 0;
+    padding-left: 1.25rem;
+}
+
+#simulateTrafficRow {
+    margin-top: 0.5rem;
+}
+
 .warning {
     margin: 0 0 0.6rem;
     color: var(--error-text);

@@ -1,28 +1,38 @@
 /// <reference types="w3c-web-serial" />
 
 import {ModeStrategy, ReportType} from "./mode/mode-strategy";
-import {clearSniffingTable, Dom, downloadAllSniffedEntries, getDecodeOptions, insertFrameRow} from "./dom";
+import {clearSniffingTable, Dom, downloadAllSniffedEntries, getDecodeOptions, getInputChecked, insertFrameRow} from "./dom";
 import {Frame} from "./frame";
 import {RtuModeStrategy} from "./mode/rtu-mode-strategy";
 import {AsciiModeStrategy} from "./mode/ascii-mode-strategy";
 import {buildSendFrame} from "./send-frame";
-import {resolveSerialLineOptions, type SerialLineOptions} from "./serial-line-options";
+import {parseConnectionSource, resolveSerialLineOptions, type ConnectionSource, type SerialLineOptions} from "./serial-line-options";
+import {createDefaultSimulatedNetwork} from "./simulated-network";
+import {createSimulatedConnection} from "./simulation-connection";
 
 const serial: Serial | undefined = navigator.serial;
 if (!serial) {
-    Dom.reportError('No Web Serial API support in this browser. Use a current desktop version of Edge, Chrome or Opera.');
-    Dom.serialForm.setFieldsetDisabled(true);
+    Dom.reportError('No Web Serial API support in this browser. Use simulation mode, or a current desktop version of Edge, Chrome or Opera for real serial ports.');
 }
 
 Dom.clearSnifferButton.addEventListener('click', () => clearSniffingTable());
 Dom.downloadSnifferButton.addEventListener('click', () => downloadAllSniffedEntries());
 Dom.setupFunctionCodeSelect();
+Dom.setupSimulationInfo(createDefaultSimulatedNetwork().slaves);
 
 const getModeReport = (bytes: number[], type: ReportType): void =>
     insertFrameRow(new Frame(bytes, type, getDecodeOptions()));
 
+interface ConnectionSession {
+    send(bytes: number[]): Promise<void>;
+    disconnect(): Promise<void>;
+    readonly closed: Promise<void>;
+    cleanup(): Promise<void>;
+}
+
 let send: ((bytes: number[]) => Promise<void>) | undefined = undefined;
 let disconnect: (() => Promise<void>) | undefined = undefined;
+let simulationSession = false;
 
 Dom.disconnectButton.addEventListener('click', () => {
     if (!disconnect) {
@@ -33,41 +43,32 @@ Dom.disconnectButton.addEventListener('click', () => {
     void disconnect();
 });
 
-const start = async (serialOptions: SerialOptions, mode: ModeStrategy, connectionLabel: string) => {
-    Dom.clearError();
-    Dom.serialForm.setFieldsetDisabled(true);
-    let serialPort: SerialPort | undefined;
-    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+const closeSerialPort = async (port: SerialPort): Promise<void> => {
     try {
-        const port: SerialPort = await serial!.requestPort();
-        serialPort = port;
+        await port.close();
+    } catch (e: any) {
+        if (e?.name !== 'InvalidStateError') {
+            Dom.reportError(e?.message || String(e));
+        }
+    }
+};
+
+const openSerialConnection = async (serialOptions: SerialOptions, mode: ModeStrategy): Promise<ConnectionSession> => {
+    const port: SerialPort = await serial!.requestPort();
+    try {
         await port.open(serialOptions);
+    } catch (e) {
+        await closeSerialPort(port);
+        throw e;
+    }
 
-        let closing = false;
-        send = async (bytes: number[]) => {
-            const rawFrame = mode.send(bytes);
-            if (!port.writable) {
-                throw new Error('Serial port is not writable.');
-            }
-            const writer = port.writable.getWriter();
-            try {
-                await writer.write(rawFrame);
-            } finally {
-                writer.releaseLock();
-            }
-        };
-        disconnect = async () => {
-            closing = true;
-            try {
-                await reader?.cancel();
-            } catch {
-                // The reader may already be released when the device disappears.
-            }
-        };
-
-        Dom.setConnected(true);
-        Dom.successText.setText(`✅ Connected: ${connectionLabel}`);
-
+    let closing = false;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let resolveClosed!: () => void;
+    const closed = new Promise<void>((resolve) => {
+        resolveClosed = resolve;
+    });
+    const readLoop = async (): Promise<void> => {
         while (port.readable && !closing) {
             reader = port.readable.getReader();
             try {
@@ -87,20 +88,71 @@ const start = async (serialOptions: SerialOptions, mode: ModeStrategy, connectio
                 reader = undefined;
             }
         }
+    };
+    void readLoop()
+        .catch((error) => {
+            if (!closing) {
+                Dom.reportError(error);
+            }
+        })
+        .finally(() => resolveClosed());
+
+    return {
+        send: async (bytes: number[]) => {
+            const rawFrame = mode.send(bytes);
+            if (!port.writable) {
+                throw new Error('Serial port is not writable.');
+            }
+            const writer = port.writable.getWriter();
+            try {
+                await writer.write(rawFrame);
+            } finally {
+                writer.releaseLock();
+            }
+        },
+        disconnect: async () => {
+            closing = true;
+            try {
+                await reader?.cancel();
+            } catch {
+                // The reader may already be released when the device disappears.
+            }
+        },
+        closed,
+        cleanup: async () => {
+            await closeSerialPort(port);
+        },
+    };
+};
+
+const runSession = async (
+    connectionLabel: string,
+    open: () => Promise<ConnectionSession>,
+    isSimulation: boolean
+): Promise<void> => {
+    Dom.clearError();
+    Dom.serialForm.setFieldsetDisabled(true);
+    try {
+        const session = await open();
+        send = session.send;
+        disconnect = session.disconnect;
+        simulationSession = isSimulation;
+        Dom.setConnected(true);
+        Dom.successText.setText(`✅ Connected: ${connectionLabel}`);
+        try {
+            await session.closed;
+        } finally {
+            send = undefined;
+            disconnect = undefined;
+            simulationSession = false;
+            await session.cleanup();
+        }
     } catch (e: any) {
         Dom.reportError(e?.message || String(e));
     } finally {
         send = undefined;
         disconnect = undefined;
-        if (serialPort) {
-            try {
-                await serialPort.close();
-            } catch (e: any) {
-                if (e?.name !== 'InvalidStateError') {
-                    Dom.reportError(e?.message || String(e));
-                }
-            }
-        }
+        simulationSession = false;
         Dom.setConnected(false);
         Dom.serialForm.setFieldsetDisabled(false);
         Dom.clearSuccess();
@@ -110,8 +162,10 @@ const start = async (serialOptions: SerialOptions, mode: ModeStrategy, connectio
 Dom.serialForm.submit = (formData) => {
     Dom.clearError();
     Dom.clearSuccess();
+    let source: ConnectionSource;
     let resolved: SerialLineOptions;
     try {
+        source = parseConnectionSource(formData.source);
         resolved = resolveSerialLineOptions(formData);
     } catch (e: any) {
         Dom.reportError(e?.message || String(e));
@@ -133,13 +187,27 @@ Dom.serialForm.submit = (formData) => {
         Dom.reportError(e?.message || String(e));
         return;
     }
-    const connectionLabel = `${modeName} · ${serialOptions.baudRate} baud · parity ${serialOptions.parity} · ${serialOptions.dataBits} data bits · ${serialOptions.stopBits} stop bits`;
-    void start(serialOptions, mode, connectionLabel);
+    const lineLabel = `${modeName} · ${serialOptions.baudRate} baud · parity ${serialOptions.parity} · ${serialOptions.dataBits} data bits · ${serialOptions.stopBits} stop bits`;
+    if (source === 'simulation') {
+        const connection = createSimulatedConnection({
+            mode,
+            network: createDefaultSimulatedNetwork(),
+            baudRate: serialOptions.baudRate,
+            backgroundTraffic: getInputChecked('simulateTraffic'),
+        });
+        void runSession(`Simulated network · ${lineLabel}`, async () => connection, true);
+        return;
+    }
+    if (!serial) {
+        Dom.reportError('No Web Serial API support in this browser. Use simulation mode, or a current desktop version of Edge, Chrome or Opera.');
+        return;
+    }
+    void runSession(lineLabel, () => openSerialConnection(serialOptions, mode), false);
 };
 
 Dom.sendForm.submit = async (formData) => {
     if (!send) {
-        Dom.reportError('Connect to a serial port before sending a frame.');
+        Dom.reportError('Connect to a serial port or start simulation before sending a frame.');
         return;
     }
     let frameBytes: number[];
@@ -163,7 +231,9 @@ Dom.sendForm.submit = async (formData) => {
     try {
         await send(frameBytes);
         insertFrameRow(new Frame([...frameBytes], 'send', getDecodeOptions()));
-        Dom.successText.setText(`✅ Frame sent at ${Frame.getDateTime()}`);
+        Dom.successText.setText(simulationSession
+            ? `✅ Frame sent to simulated network at ${Frame.getDateTime()}`
+            : `✅ Frame sent at ${Frame.getDateTime()}`);
     } catch (e: any) {
         Dom.reportError(e?.message || String(e));
     } finally {

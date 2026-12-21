@@ -7,6 +7,7 @@ import {
 
 export type ModbusMode = 'RTU' | 'ASCII';
 export type SerialParity = 'none' | 'even' | 'odd';
+export type ConnectionSource = 'serial' | 'simulation';
 
 /** Form value meaning "use the standard Modbus setting for the selected mode/parity". */
 export const STANDARD_SETTING = 'standard';
@@ -44,6 +45,13 @@ const parseBaudRate = (raw: string): number => {
 const parseMode = (raw: string): ModbusMode => {
     if (raw !== 'RTU' && raw !== 'ASCII') {
         throw new Error(`Invalid Modbus mode: ${raw}`);
+    }
+    return raw;
+};
+
+export const parseConnectionSource = (raw: string): ConnectionSource => {
+    if (raw !== 'serial' && raw !== 'simulation') {
+        throw new Error(`Invalid connection source: ${raw}`);
     }
     return raw;
 };
