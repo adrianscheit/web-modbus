@@ -2,57 +2,18 @@
 <html lang="en">
 
 <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- Headers that browsers only accept as HTTP response headers (e.g. X-Content-Type-Options,
+         Permissions-Policy, Strict-Transport-Security, X-Frame-Options/frame-ancestors) must be
+         configured on the hosting layer. GitHub Pages does not support custom response headers. -->
     <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
     <meta name="description" content="GitHub pages with Modbus tool, supports Modbus RTU and Modbus ASCII" />
-    <meta charset="utf-8" />
     <title>WEB Modbus</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="author" content="Adrian Scheit" />
-    <style>
-        .error {
-            color: #b00;
-            background-color: #fdd;
-        }
-
-        .success {
-            color: #0b0;
-        }
-
-        .send {
-            color: #00b;
-            background-color: #ddf;
-        }
-
-        table {
-            border-collapse: collapse;
-            width: 100%;
-        }
-
-        th {
-            border: 1px solid #777;
-        }
-
-        td {
-            padding: 0 4px;
-        }
-
-        tbody>tr:nth-child(even) {
-            background-color: #f1f2f3;
-        }
-
-        tbody>tr:hover {
-            background-color: #ddd;
-        }
-
-        label {
-            cursor: pointer;
-        }
-
-        fieldset[disabled] {
-            color: #555;
-            cursor: not-allowed;
-        }
-    </style>
+    <link rel="stylesheet" href="style.css" />
 </head>
 
 <body>
@@ -134,7 +95,7 @@
                 </label>
                 <label>
                     Function code:
-                    <input id="functionCode" type="number" name="functionCode" list="functionCodeList" min="0" max="255" step="1" required></select>
+                    <input id="functionCode" type="number" name="functionCode" list="functionCodeList" min="0" max="255" step="1" required />
                     <datalist id="functionCodeList"></datalist>
                 </label>
                 <label>

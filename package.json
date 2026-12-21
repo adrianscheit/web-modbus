@@ -4,7 +4,8 @@
   "description": "",
   "main": "src/main.ts",
   "scripts": {
-    "test": "bun test",
+    "typecheck": "bunx tsc --noEmit",
+    "test": "bunx tsc --noEmit && bun test",
     "start": "bun run build && http-server -c-1 -o / pages",
     "build": "bun build ./src/main.ts --outdir ./pages --minify --target browser",
     "d": "git pull && bun outdated && bun update && bun test && bun run build && git status"
@@ -21,8 +22,8 @@
   "homepage": "https://github.com/adrianscheit/web-modbus#readme",
   "devDependencies": {
     "@types/bun": "^1.5.0",
-    "@types/w3c-web-serial": "1",
-    "http-server": "14",
-    "typescript": "6"
+    "@types/w3c-web-serial": "^1.0.9",
+    "http-server": "^14.1.1",
+    "typescript": "^7.1.2"
   }
 }

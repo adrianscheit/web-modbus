@@ -1,0 +1,43 @@
+.error {
+    color: #b00;
+    background-color: #fdd;
+}
+
+.success {
+    color: #0b0;
+}
+
+.send {
+    color: #00b;
+    background-color: #ddf;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th {
+    border: 1px solid #777;
+}
+
+td {
+    padding: 0 4px;
+}
+
+tbody>tr:nth-child(even) {
+    background-color: #f1f2f3;
+}
+
+tbody>tr:hover {
+    background-color: #ddd;
+}
+
+label {
+    cursor: pointer;
+}
+
+fieldset[disabled] {
+    color: #555;
+    cursor: not-allowed;
+}

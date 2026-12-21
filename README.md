@@ -40,6 +40,10 @@ Currently it is without a license, so legally the default policy is applicable (
 - assigning data types to a specific slave addresses and its registries addresses
 - improve test coverage (tests are run with `bun test`)
 
+### Security
+`pages/index.html` sets a strict Content-Security-Policy (no inline scripts or styles) and a `no-referrer` referrer policy via `<meta>` tags.
+Headers that browsers only accept as HTTP response headers (`X-Content-Type-Options`, `Permissions-Policy`, `Strict-Transport-Security`, `X-Frame-Options`/CSP `frame-ancestors`) cannot be set from HTML and must be configured on the web server or hosting platform when it supports custom response headers. GitHub Pages does not support custom response headers.
+
 ### Local development
 Requires [Bun](https://bun.sh/).
 
