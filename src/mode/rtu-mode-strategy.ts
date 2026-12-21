@@ -1,4 +1,4 @@
-import {ModeStrategy, ReportType} from "./mode-startegy";
+import {ModeStrategy, ReportType} from "./mode-strategy";
 import {
     MODBUS_RTU_MAX_ADU_BYTES,
     MODBUS_RTU_MIN_ADU_BYTES,
@@ -8,7 +8,7 @@ import {
 class RtuCrc {
     crc: number = 0xFFFF;
 
-    updateCrc(byte: number): boolean {
+    addByte(byte: number): void {
         this.crc ^= byte;
         for (let i = 0; i < 8; ++i) {
             const xor = this.crc & 1;
@@ -17,21 +17,32 @@ class RtuCrc {
                 this.crc ^= 0xA001;
             }
         }
+    }
+
+    get isValid(): boolean {
         return this.crc === 0;
     }
 }
 
-class RtuCurrentByte extends RtuCrc {
-    constructor(public readonly byte: number) {
-        super();
+class RtuCandidate {
+    readonly byte: number;
+    private readonly crc = new RtuCrc();
+
+    constructor(byte: number) {
+        this.byte = byte;
+    }
+
+    addByte(byte: number): boolean {
+        this.crc.addByte(byte);
+        return this.crc.isValid;
     }
 }
 
 export class RtuModeStrategy implements ModeStrategy {
-    protected history: RtuCurrentByte[] = [];
-    protected erroredPrefix: number[] = [];
-    protected timeoutHandler?: any;
-    protected timeoutMs: number;
+    private history: RtuCandidate[] = [];
+    private erroredPrefix: number[] = [];
+    private timeoutHandler?: ReturnType<typeof setTimeout>;
+    private readonly timeoutMs: number;
 
     constructor(readonly report: (bytes: number[], type: ReportType) => void, baudRate: number) {
         if (!Number.isFinite(baudRate) || baudRate <= 0) {
@@ -44,35 +55,34 @@ export class RtuModeStrategy implements ModeStrategy {
         if (!data.length) {
             return;
         }
-        if (this.timeoutHandler) {
-            clearTimeout(this.timeoutHandler);
-        }
-        this.timeoutHandler = setTimeout(() => this.resetFrame(), this.timeoutMs);
+        this.clearTimeoutHandler();
         data.forEach((byte) => {
             // A byte older than a full maximum-size ADU can never start a valid frame anymore.
             if (this.history.length >= MODBUS_RTU_MAX_ADU_BYTES) {
                 this.erroredPrefix.push(this.history.shift()!.byte);
                 this.flushErroredPrefix();
             }
-            this.history.push(new RtuCurrentByte(byte));
+            this.history.push(new RtuCandidate(byte));
             for (let i = 0; i < this.history.length; ++i) {
                 const frameLength = this.history.length - i;
-                if (this.history[i].updateCrc(byte) &&
+                if (this.history[i].addByte(byte) &&
                     frameLength >= MODBUS_RTU_MIN_ADU_BYTES &&
                     frameLength <= MODBUS_RTU_MAX_ADU_BYTES) {
                     const bytes = this.history.map((it) => it.byte);
                     const errored = [...this.erroredPrefix, ...bytes.slice(0, i)];
+                    const payload = bytes.slice(i, -2);
+                    this.clearFrame();
                     if (errored.length) {
                         this.report(errored, ReportType.errored);
                     }
-                    this.report(bytes.slice(i, -2), ReportType.valid);
-                    this.clearFrame();
-                    clearTimeout(this.timeoutHandler!);
-                    this.timeoutHandler = undefined;
+                    this.report(payload, ReportType.valid);
                     break;
                 }
             }
         });
+        if (this.history.length || this.erroredPrefix.length) {
+            this.timeoutHandler = setTimeout(() => this.resetFrame(), this.timeoutMs);
+        }
     }
 
     send(bytes: number[]): Uint8Array {
@@ -82,15 +92,16 @@ export class RtuModeStrategy implements ModeStrategy {
             }
         });
         const rtuCrc = new RtuCrc();
-        bytes.forEach((byte) => rtuCrc.updateCrc(byte));
+        bytes.forEach((byte) => rtuCrc.addByte(byte));
         const crc = rtuCrc.crc;
         return new Uint8Array([...bytes, crc & 0xff, (crc >> 8) & 0xff]);
     }
 
     private flushErroredPrefix(): void {
         if (this.erroredPrefix.length >= MODBUS_RTU_MAX_ADU_BYTES) {
-            this.report(this.erroredPrefix, ReportType.errored);
+            const bytes = this.erroredPrefix;
             this.erroredPrefix = [];
+            this.report(bytes, ReportType.errored);
         }
     }
 
@@ -99,12 +110,19 @@ export class RtuModeStrategy implements ModeStrategy {
         this.erroredPrefix = [];
     }
 
+    private clearTimeoutHandler(): void {
+        if (this.timeoutHandler !== undefined) {
+            clearTimeout(this.timeoutHandler);
+            this.timeoutHandler = undefined;
+        }
+    }
+
     private resetFrame(): void {
         this.timeoutHandler = undefined;
         const bytes = [...this.erroredPrefix, ...this.history.map((it) => it.byte)];
+        this.clearFrame();
         if (bytes.length) {
             this.report(bytes, ReportType.errored);
         }
-        this.clearFrame();
     }
 }

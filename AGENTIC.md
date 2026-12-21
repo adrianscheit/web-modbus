@@ -25,7 +25,7 @@ This repository is a small, static, browser-based Modbus RTU/ASCII sniffer. It h
   - Use fake timers for timeout tests and clean them up in `afterEach`/end of test; avoid real sleeps.
   - Keep 100% function/line coverage for the pure protocol modules (`bun test --coverage`).
 - **Build artifact and tooling**: `pages/main.js` is generated and gitignored. Do not edit it by hand; update `src/` and run `bun run build`. Browser code lives in `src/`, unit tests in `tests/`, and local tooling such as `scripts/dev-server.ts` in `scripts/` (not bundled or deployed).
-- **Docs and examples**: update `README.md`, `AGENTIC.md` and, when protocol behavior changes, the manual examples in `src/inline-int-spec.ts`. Keep existing code style (4 spaces, semicolons, imports without spaces inside braces).
+- **Docs and examples**: update `README.md`, `AGENTIC.md` and, when protocol behavior changes, the manual examples in `scripts/inline-int-example.ts`. Keep existing code style (4 spaces, semicolons, imports without spaces inside braces).
 
 ## Required validation before finishing
 
@@ -40,7 +40,7 @@ git status/diff     # confirm only intended files changed, no generated/secrets
 
 - Browser/Web Serial is not real-time: t3.5 is approximated with a 1 ms guard and t1.5 violations cannot be detected reliably.
 - RTU CRC-based resync is tolerant by design and can theoretically produce a CRC-collision false positive in heavy noise.
-- DOM-coupled modules (`src/dom.ts`, `src/frame.ts`, `src/function-codes.ts`, `src/data-field-strategy.ts`) require a browser `document` at import time and are not unit-tested under Bun; refactor carefully if adding tests.
+- DOM-coupled modules (`src/dom.ts`, `src/main.ts`) require a browser `document` at import time and are not unit-tested under Bun; keep protocol decoding and frame formatting in the pure modules (`src/data-field-strategy.ts`, `src/function-codes.ts`, `src/frame.ts`, `src/mode/*`, `src/send-frame.ts`) so it stays testable.
 
 ## References
 

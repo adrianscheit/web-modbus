@@ -60,7 +60,7 @@ Check the Modbus Organization site for the current official versions and terms b
 
 ### TODO
 - assigning data types to a specific slave addresses and its registries addresses
-- improve test coverage for DOM-coupled decoding modules (protocol framing tests are run with `bun test --coverage`)
+- unit testing for the DOM layer (`src/dom.ts`, `src/main.ts`) (decoding, framing, frame model and CSV-safe formatting are covered with `bun test --coverage`)
 
 ### Security
 `pages/index.html` sets a strict Content-Security-Policy (no inline scripts or styles) and a `no-referrer` referrer policy via `<meta>` tags.

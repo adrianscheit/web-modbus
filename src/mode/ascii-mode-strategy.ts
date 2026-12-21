@@ -1,5 +1,5 @@
 import {Converters} from "../converters";
-import {ModeStrategy, ReportType} from "./mode-startegy";
+import {ModeStrategy, ReportType} from "./mode-strategy";
 import {
     MODBUS_ASCII_CR,
     MODBUS_ASCII_LF,
@@ -25,8 +25,8 @@ export class AsciiModeStrategy implements ModeStrategy {
     // Payload + LRC = max 255 bytes; one extra byte allows reporting an
     // oversized payload without letting the buffer grow beyond protocol size.
     private static readonly maxBufferedBytes = MODBUS_ASCII_MAX_PAYLOAD_BYTES + 2;
-    frameBytes: number[] = [];
-    currentLrc: number = 0x00;
+    private frameBytes: number[] = [];
+    private currentLrc: number = 0x00;
     private inFrame = false;
     private pendingNibble?: number;
     private frameInvalid = false;
@@ -59,8 +59,7 @@ export class AsciiModeStrategy implements ModeStrategy {
             }
         }
         if (char === MODBUS_ASCII_START) {
-            this.abortFrame();
-            this.inFrame = true;
+            this.restartFrame();
             return;
         }
         if (!this.inFrame) {
@@ -85,8 +84,7 @@ export class AsciiModeStrategy implements ModeStrategy {
 
     private processOutsideFrame(char: number): void {
         if (char === MODBUS_ASCII_CR || char === MODBUS_ASCII_LF) {
-            this.reportGarbage();
-            this.clearFrameState();
+            this.reportAndClearGarbage();
             return;
         }
         const nibble = asciiHexNibble(char);
@@ -119,19 +117,25 @@ export class AsciiModeStrategy implements ModeStrategy {
             (this.currentLrc & 0xff) === 0 &&
             payload.length >= MODBUS_ASCII_MIN_PAYLOAD_BYTES &&
             payload.length <= MODBUS_ASCII_MAX_PAYLOAD_BYTES;
-        this.report(payload, valid ? ReportType.valid : ReportType.errored);
         this.clearFrameState();
         this.expectLf = true;
+        this.report(payload, valid ? ReportType.valid : ReportType.errored);
     }
 
-    private abortFrame(): void {
-        this.reportGarbage();
+    private restartFrame(): void {
+        const garbage = this.frameBytes;
         this.clearFrameState();
+        this.inFrame = true;
+        if (garbage.length) {
+            this.report(garbage, ReportType.errored);
+        }
     }
 
-    private reportGarbage(): void {
-        if (this.frameBytes.length) {
-            this.report(this.frameBytes, ReportType.errored);
+    private reportAndClearGarbage(): void {
+        const garbage = this.frameBytes;
+        this.clearFrameState();
+        if (garbage.length) {
+            this.report(garbage, ReportType.errored);
         }
     }
 

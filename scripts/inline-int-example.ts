@@ -1,6 +1,6 @@
-import {Converters} from "./converters";
-import {RtuModeStrategy} from "./mode/rtu-mode-strategy";
-import {AsciiModeStrategy} from "./mode/ascii-mode-strategy";
+import {Converters} from "../src/converters";
+import {RtuModeStrategy} from "../src/mode/rtu-mode-strategy";
+import {AsciiModeStrategy} from "../src/mode/ascii-mode-strategy";
 
 export const intTest = (): void => {
     new RtuModeStrategy(() => {

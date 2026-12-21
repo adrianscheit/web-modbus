@@ -1,7 +1,7 @@
 /// <reference types="w3c-web-serial" />
 
-import {ModeStrategy, ReportType} from "./mode/mode-startegy";
-import {clearSniffingTable, Dom, downloadAllSniffedEntries, insertFrameRow} from "./dom";
+import {ModeStrategy, ReportType} from "./mode/mode-strategy";
+import {clearSniffingTable, Dom, downloadAllSniffedEntries, getDecodeOptions, insertFrameRow} from "./dom";
 import {Frame} from "./frame";
 import {RtuModeStrategy} from "./mode/rtu-mode-strategy";
 import {AsciiModeStrategy} from "./mode/ascii-mode-strategy";
@@ -18,7 +18,7 @@ Dom.downloadSnifferButton.addEventListener('click', () => downloadAllSniffedEntr
 Dom.setupFunctionCodeSelect();
 
 const getModeReport = (bytes: number[], type: ReportType): void =>
-    insertFrameRow(new Frame(bytes, type));
+    insertFrameRow(new Frame(bytes, type, getDecodeOptions()));
 
 let send: ((bytes: number[]) => Promise<void>) | undefined = undefined;
 let disconnect: (() => Promise<void>) | undefined = undefined;
@@ -159,7 +159,7 @@ Dom.sendForm.submit = async (formData) => {
     Dom.sendForm.setFieldsetDisabled(true);
     try {
         await send(frameBytes);
-        insertFrameRow(new Frame([...frameBytes], 'send'));
+        insertFrameRow(new Frame([...frameBytes], 'send', getDecodeOptions()));
         Dom.successText.setText(`✅ Frame sent at ${Frame.getDateTime()}`);
     } catch (e: any) {
         Dom.reportError(e?.message || String(e));

@@ -1,6 +1,6 @@
 import {AsciiModeStrategy} from "../src/mode/ascii-mode-strategy";
 import {Converters} from "../src/converters";
-import {ReportType} from "../src/mode/mode-startegy";
+import {ReportType} from "../src/mode/mode-strategy";
 
 describe('AsciiModeStrategy', () => {
     const validFrameBytes = [4, 1, 0, 10, 0, 0x0D];
@@ -187,6 +187,28 @@ describe('AsciiModeStrategy', () => {
         expect(instance.report).toHaveBeenCalledTimes(2);
         expect(instance.report).toHaveBeenNthCalledWith(1, new Array(256).fill(0x00), ReportType.errored);
         expect(instance.report).toHaveBeenNthCalledWith(2, validFrameBytes, ReportType.valid);
+    });
+
+    test('keeps parser state clean when a report callback throws', () => {
+        let shouldThrow = true;
+        const calls: Array<[number[], ReportType]> = [];
+        const instance = new AsciiModeStrategy((bytes, type) => {
+            calls.push([bytes, type]);
+            if (shouldThrow) {
+                shouldThrow = false;
+                throw new Error('report failed');
+            }
+        });
+
+        expect(() => instance.receive(Converters.textAsUInt8Array(`:00\r\n${validFrame}`)))
+            .toThrow('report failed');
+
+        instance.receive(Converters.textAsUInt8Array(validFrame));
+
+        expect(calls).toEqual([
+            [[], ReportType.errored],
+            [validFrameBytes, ReportType.valid],
+        ]);
     });
 
     test('rejects invalid bytes on send', () => {

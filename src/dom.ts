@@ -1,21 +1,23 @@
 import {Converters} from "./converters";
+import {REGISTER_DATA_TYPES, type DecodeOptions} from "./data-field-strategy";
 import {Frame} from "./frame";
 import {FunctionCodes} from "./function-codes";
+import {SnifferLog} from "./sniffer-log";
 
 export class TableDataColumn {
     readonly td: HTMLElement = document.createElement('td');
-    readonly csv: string;
+    readonly csv: string | undefined;
 
-    constructor(text: string, className: string = '') {
+    constructor(text: string, className: string = '', includeInCsv = true) {
         this.td.appendChild(document.createTextNode(text));
         className.split(/\s+/).filter((it) => it.length > 0).forEach((it) => this.td.classList.add(it));
-        this.csv = `"${`${text}`.replaceAll(/[\n\r,"]/gm, "")}"`;
+        this.csv = includeInCsv ? text : undefined;
     }
 }
 
 export class TableColumnButton extends TableDataColumn {
     constructor(label: string, click: () => void) {
-        super('');
+        super('', '', false);
         const button = document.createElement('button');
         button.type = 'button';
         button.addEventListener('click', () => click());
@@ -26,7 +28,7 @@ export class TableColumnButton extends TableDataColumn {
 
 const maxTableRows = 1000;
 const csvHeader = '"Timestamp","Slave address","Function","Data length","Data"';
-const allSniffedEntries: string[] = [];
+const snifferLog = new SnifferLog(maxTableRows);
 const snifferTable: HTMLElement = document.querySelector('tbody')!;
 const insertSniffedRow = (columns: TableDataColumn[]): void => {
     const tr = document.createElement('tr');
@@ -35,27 +37,69 @@ const insertSniffedRow = (columns: TableDataColumn[]): void => {
     if (snifferTable.childElementCount > maxTableRows) {
         snifferTable.removeChild(snifferTable.lastChild!);
     }
-    allSniffedEntries.unshift(columns.map((it) => it.csv).join(','));
+    const csvCells = columns
+        .map((it) => it.csv)
+        .filter((it): it is string => it !== undefined);
+    snifferLog.addRow(csvCells);
 };
-export const insertFrameRow = (frame: Frame): void => insertSniffedRow(frame.getRow());
+export const insertFrameRow = (frame: Frame): void => {
+    const type = frame.type;
+    const typeLabel = type === 'send'
+        ? '↑ sent by this tool'
+        : type === 'error' ? '⚠ invalid' : '';
+    const dataStatus = frame.getDataStatus();
+    const dataClass = `${dataStatus === 'invalid' ? 'error' : type} data`;
+    const columns = [
+        new TableDataColumn(`${Frame.getDateTime()}${typeLabel ? ` ${typeLabel}` : ''}`, type),
+        new TableDataColumn(
+            frame.slaveAddress === undefined
+                ? ''
+                : `${frame.slaveAddress} = 0x${Converters.byteToHex(frame.slaveAddress)}`,
+            type
+        ),
+        new TableDataColumn(
+            frame.functionCode === undefined
+                ? ''
+                : FunctionCodes.getDescription(frame.functionCode),
+            FunctionCodes.isError(frame.functionCode ?? 0) ? 'error' : type
+        ),
+        new TableDataColumn(frame.getDataLength().toString(), type),
+        new TableDataColumn(frame.getDataAsText(), dataClass),
+    ];
+    if (type !== 'error' && frame.slaveAddress !== undefined) {
+        columns.push(new TableColumnButton('📝 To send form', () =>
+            Dom.fillSendForm(frame.slaveAddress!, frame.functionCode, frame.hexData)
+        ));
+    } else {
+        columns.push(new TableDataColumn('', 'data', false));
+    }
+    insertSniffedRow(columns);
+};
 
 export const getInputChecked = (name: string): boolean => {
-    const input: HTMLInputElement = document.querySelector(`input[type=checkbox][name=${name}]`)!;
-    return input.checked;
+    const input = document.querySelector<HTMLInputElement>(`input[type=checkbox][name="${name}"]`);
+    return input?.checked ?? false;
 };
+
+export const getDecodeOptions = (): DecodeOptions => ({
+    registerDataTypes: new Set(REGISTER_DATA_TYPES.filter((name) => getInputChecked(name))),
+});
 
 export const clearSniffingTable = (): void => {
     snifferTable.replaceChildren();
-    while (allSniffedEntries.length) {
-        allSniffedEntries.pop();
-    }
+    snifferLog.clear();
 };
 export const downloadAllSniffedEntries = (): void => {
-    const csvString = [csvHeader, ...allSniffedEntries].join('\r\n');
-    const a = window.document.createElement('a');
-    a.setAttribute('href', 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvString));
-    a.setAttribute('download', `sniffed data ${Frame.getDateTime()}.csv`);
+    const csvString = snifferLog.toCsv(csvHeader);
+    const blob = new Blob([csvString], {type: 'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.setAttribute('download', `sniffed data ${Frame.getSafeDateTime()}.csv`);
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
 };
 
 class DomForm<T> {

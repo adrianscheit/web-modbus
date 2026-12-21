@@ -1,5 +1,5 @@
 import {RtuModeStrategy} from "../src/mode/rtu-mode-strategy";
-import {ReportType} from "../src/mode/mode-startegy";
+import {ReportType} from "../src/mode/mode-strategy";
 import {modbusRtuT35Ms} from "../src/modbus-limits";
 
 describe('RtuModeStrategy', () => {
@@ -221,6 +221,21 @@ describe('RtuModeStrategy', () => {
     test('rejects invalid baud rates', () => {
         expect(() => new RtuModeStrategy(jest.fn(), 0)).toThrow('Invalid baud rate');
         expect(() => new RtuModeStrategy(jest.fn(), NaN)).toThrow('Invalid baud rate');
+    });
+
+    test('reports trailing bytes after a recovered frame on silence timeout', () => {
+        useFakeTimers();
+        const instance = new RtuModeStrategy(jest.fn(), 1000);
+
+        instance.receive(new Uint8Array([...validFrame, 0xaa, 0xbb]));
+
+        expect(instance.report).toHaveBeenCalledTimes(1);
+        expect(instance.report).toHaveBeenNthCalledWith(1, validPayload, ReportType.valid);
+
+        jest.advanceTimersByTime(timeoutMs);
+
+        expect(instance.report).toHaveBeenCalledTimes(2);
+        expect(instance.report).toHaveBeenNthCalledWith(2, [0xaa, 0xbb], ReportType.errored);
     });
 
     test('rejects invalid bytes on send', () => {

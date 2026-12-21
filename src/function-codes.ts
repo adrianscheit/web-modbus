@@ -7,6 +7,7 @@ import {
     AddressRegister,
     Booleans,
     DataFieldStrategy,
+    DecodeOptions,
     Exception,
     Registers
 } from "./data-field-strategy";
@@ -81,7 +82,7 @@ const allFunctionCodeDetails: ReadonlySet<FunctionCodeDetails> = new Set<Functio
     },
 ]);
 
-export type StrategyResult = { object?: Object, error?: string } | undefined;
+export type StrategyResult = { object?: unknown, error?: string } | undefined;
 
 export class FunctionCodes {
     static descriptions: ReadonlyMap<number, string> = new Map<number, string>([...allFunctionCodeDetails]
@@ -111,22 +112,30 @@ export class FunctionCodes {
         return !!(code & 0x80);
     }
 
-    static newMasterRequest(code: number, dataFieldBytes: number[]): StrategyResult {
-        return this._newDataFieldStrategy(this.masterRequestStrategies.get(code), dataFieldBytes);
+    static newMasterRequest(code: number, dataFieldBytes: number[], options: DecodeOptions = {}): StrategyResult {
+        return this._newDataFieldStrategy(this.masterRequestStrategies.get(code), dataFieldBytes, options);
     }
 
-    static newSlaveResponse(code: number, dataFieldBytes: number[]): StrategyResult {
-        return this._newDataFieldStrategy(this.isError(code) ? Exception : this.slaveResponseStrategies.get(code), dataFieldBytes);
+    static newSlaveResponse(code: number, dataFieldBytes: number[], options: DecodeOptions = {}): StrategyResult {
+        return this._newDataFieldStrategy(
+            this.isError(code) ? Exception : this.slaveResponseStrategies.get(code),
+            dataFieldBytes,
+            options
+        );
     }
 
     private static _getDescription(code: number, description: string): string {
         return `${code} = 0x${Converters.byteToHex(code)} => ${description} ${this.isError(code) ? '(ERROR)' : ''}`;
     }
 
-    private static _newDataFieldStrategy(strategy: DataFieldStrategy | undefined, dataFieldBytes: number[]): StrategyResult {
+    private static _newDataFieldStrategy(
+        strategy: DataFieldStrategy | undefined,
+        dataFieldBytes: number[],
+        options: DecodeOptions
+    ): StrategyResult {
         if (strategy) {
             try {
-                return {object: new strategy(dataFieldBytes)};
+                return {object: new strategy(dataFieldBytes, options)};
             } catch (e: any) {
                 return {error: e.message};
             }
