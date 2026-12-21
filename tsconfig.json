@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "rootDir": "./src",
-    "types": ["bun"],
+    "types": ["bun", "bun-types/test-globals"],
     "ignoreDeprecations": "6.0",
 
     /* Visit https://aka.ms/tsconfig.json to read more about this file */
