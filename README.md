@@ -25,6 +25,7 @@ Currently it is without a license, so legally the default policy is applicable (
 - sniffing functionality
 - handling errors in the incomming data
 - handling fragmentation of the incoming frames
+- protocol-bounded, error-tolerant framing for RTU and ASCII (see below)
 - registers decoding support for types:
     - Uint8
     - Int8
@@ -35,10 +36,30 @@ Currently it is without a license, so legally the default policy is applicable (
     - Float32
     - Float64
 
+### Protocol behavior and sniffer limitations
+This tool is a diagnostic sniffer, so framing is deliberately somewhat tolerant of noise while staying bounded by the Modbus serial-line limits:
+
+- **RTU**: frames are found by scanning CRC-valid suffixes within a bounded candidate window of the maximum RTU ADU size (256 bytes). Leading garbage is reported as errored, valid frames embedded in noise are recovered, and fragmented or concatenated frames are reassembled. Invalid bytes cannot grow memory without bound. Because the scan is tolerant, CRC collisions in random noise are still possible (CRC is not a cryptographic check); results are a diagnostic aid, not a conformance test.
+- **RTU timing**: the silence timeout is based on the standard t3.5 interval (`3.5 × 11 bits / baud` up to 19200 baud, fixed 1.75 ms above) with a small 1 ms guard for browser timer granularity. Web Serial and JavaScript timers are not real-time, so exact t3.5/t1.5 character timing cannot be guaranteed (also noted on the page).
+- **ASCII**: frames must start with `:` and end with CR LF, use strict hexadecimal digits (lowercase accepted), validate LRC, and contain a payload of 2–254 bytes (address + function code + data). A new `:` resynchronizes after a malformed or incomplete frame, and untrusted input cannot grow the parser buffer beyond protocol bounds.
+
+### References
+Links to the official specification documents published by the Modbus Organization (external links only; no standard documents are redistributed in this repository):
+
+- Modbus Organization specifications: https://www.modbus.org/specs.php
+- MODBUS over Serial Line Specification and Implementation Guide V1.02:
+  - https://modbus.org/docs/Modbus_over_serial_line_V1_02.pdf
+  - archived copy: https://web.archive.org/web/20250910152913if_/https://www.modbus.org/docs/Modbus_over_serial_line_V1_02.pdf
+- MODBUS Application Protocol Specification V1.1b3:
+  - https://modbus.org/docs/Modbus_Application_Protocol_V1_1b3.pdf
+  - archived copy: https://web.archive.org/web/20250825211935/https://www.modbus.org/docs/Modbus_Application_Protocol_V1_1b3.pdf
+
+Check the Modbus Organization site for the current official versions and terms before reusing or redistributing any specification document.
+
 ### TODO
 - sending any frames, also with unknown function-codes and forbidden slave addresses
 - assigning data types to a specific slave addresses and its registries addresses
-- improve test coverage (tests are run with `bun test`)
+- improve test coverage for DOM-coupled decoding modules (protocol framing tests are run with `bun test --coverage`)
 
 ### Security
 `pages/index.html` sets a strict Content-Security-Policy (no inline scripts or styles) and a `no-referrer` referrer policy via `<meta>` tags.
@@ -50,9 +71,13 @@ Requires [Bun](https://bun.sh/).
 ```sh
 bun install # dependencies
 bun test # tests
+bun run test # typecheck + tests
+bun test --coverage # tests with coverage
 bun run build # bundle src/main.ts -> pages/main.js
 bun start # build and serve pages
 ```
+
+Contributors and AI agents should also follow [AGENTIC.md](AGENTIC.md) for security, protocol-quality and testing practices.
 
 ```sh
 git config --global user.name "<First Last>"

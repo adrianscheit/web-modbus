@@ -1,4 +1,9 @@
 import {ModeStrategy, ReportType} from "./mode-startegy";
+import {
+    MODBUS_RTU_MAX_ADU_BYTES,
+    MODBUS_RTU_MIN_ADU_BYTES,
+    modbusRtuT35Ms
+} from "../modbus-limits";
 
 class RtuCrc {
     crc: number = 0xFFFF;
@@ -24,48 +29,82 @@ class RtuCurrentByte extends RtuCrc {
 
 export class RtuModeStrategy implements ModeStrategy {
     protected history: RtuCurrentByte[] = [];
+    protected erroredPrefix: number[] = [];
     protected timeoutHandler?: any;
     protected timeoutMs: number;
 
     constructor(readonly report: (bytes: number[], type: ReportType) => void, baudRate: number) {
-        this.timeoutMs = 1 + Math.ceil(50 * 1000 / baudRate);
+        if (!Number.isFinite(baudRate) || baudRate <= 0) {
+            throw new Error(`Invalid baud rate: ${baudRate}`);
+        }
+        this.timeoutMs = modbusRtuT35Ms(baudRate);
     }
 
     receive(data: Uint8Array): void {
+        if (!data.length) {
+            return;
+        }
         if (this.timeoutHandler) {
-            clearTimeout(this.timeoutHandler!);
+            clearTimeout(this.timeoutHandler);
         }
         this.timeoutHandler = setTimeout(() => this.resetFrame(), this.timeoutMs);
         data.forEach((byte) => {
+            // A byte older than a full maximum-size ADU can never start a valid frame anymore.
+            if (this.history.length >= MODBUS_RTU_MAX_ADU_BYTES) {
+                this.erroredPrefix.push(this.history.shift()!.byte);
+                this.flushErroredPrefix();
+            }
             this.history.push(new RtuCurrentByte(byte));
             for (let i = 0; i < this.history.length; ++i) {
-                if (this.history[i].updateCrc(byte)) {
+                const frameLength = this.history.length - i;
+                if (this.history[i].updateCrc(byte) &&
+                    frameLength >= MODBUS_RTU_MIN_ADU_BYTES &&
+                    frameLength <= MODBUS_RTU_MAX_ADU_BYTES) {
                     const bytes = this.history.map((it) => it.byte);
-                    if (i) {
-                        this.report(bytes.slice(0, i), ReportType.errored);
+                    const errored = [...this.erroredPrefix, ...bytes.slice(0, i)];
+                    if (errored.length) {
+                        this.report(errored, ReportType.errored);
                     }
                     this.report(bytes.slice(i, -2), ReportType.valid);
-                    this.history = [];
+                    this.clearFrame();
                     clearTimeout(this.timeoutHandler!);
+                    this.timeoutHandler = undefined;
                     break;
                 }
-            }
-            if (this.history.length > 2300) {
-                this.report(this.history.splice(0, 200).map((it) => it.byte), ReportType.errored);
             }
         });
     }
 
     send(bytes: number[]): Uint8Array {
+        bytes.forEach((byte) => {
+            if (!Number.isInteger(byte) || byte < 0 || byte > 0xff) {
+                throw new Error(`Invalid byte for Modbus RTU frame: ${byte}`);
+            }
+        });
         const rtuCrc = new RtuCrc();
         bytes.forEach((byte) => rtuCrc.updateCrc(byte));
-        const firstCrcByte = rtuCrc.crc & 0xff;
-        rtuCrc.updateCrc(firstCrcByte);
-        return new Uint8Array([...bytes, firstCrcByte, rtuCrc.crc]);
+        const crc = rtuCrc.crc;
+        return new Uint8Array([...bytes, crc & 0xff, (crc >> 8) & 0xff]);
+    }
+
+    private flushErroredPrefix(): void {
+        if (this.erroredPrefix.length >= MODBUS_RTU_MAX_ADU_BYTES) {
+            this.report(this.erroredPrefix, ReportType.errored);
+            this.erroredPrefix = [];
+        }
+    }
+
+    private clearFrame(): void {
+        this.history = [];
+        this.erroredPrefix = [];
     }
 
     private resetFrame(): void {
-        this.report(this.history.map((it) => it.byte), ReportType.errored);
-        this.history = [];
+        this.timeoutHandler = undefined;
+        const bytes = [...this.erroredPrefix, ...this.history.map((it) => it.byte)];
+        if (bytes.length) {
+            this.report(bytes, ReportType.errored);
+        }
+        this.clearFrame();
     }
 }
