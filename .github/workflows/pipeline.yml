@@ -1,31 +1,36 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Build & deploy to Pages
+# Runs checks for pull requests and pushes, deploys passing main builds to
+# GitHub Pages, and auto-merges passing Dependabot pull requests.
+name: CI
 
 on:
   # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
 
-  # Allows you to run this workflow manually from the Actions tab
+  # Runs checks on pull requests
+  pull_request:
+
+  # Used only by the auto-merge job: Dependabot pull_request runs cannot use a
+  # write GITHUB_TOKEN, so merging happens from the base branch context.
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+  # Allows running the pipeline manually from the Actions tab
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+# Least-privilege default; jobs elevate only the permissions they need.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+# Cancel superseded pull request runs, but never cancel a Pages deployment.
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request_target' && format('pr-{0}', github.event.pull_request.number)) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  checks:
+    name: Checks
+    if: github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,16 +38,100 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - run: bun install --frozen-lockfile
-      - run: bun test
-      - run: bun run build
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Typecheck and test
+        run: bun run test
+      - name: Build
+        run: bun run build
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: checks
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    # GitHub Pages deployment needs these permissions; everything else stays read-only.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run build
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
+          # Upload the deployable static site
           path: 'pages'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  auto-merge:
+    name: Auto-merge Dependabot PR
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Merging and re-dispatching the pipeline; this job never checks out PR code.
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      actions: write
+    steps:
+      - name: Wait for checks and merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          state="$(gh pr view "$PR_NUMBER" --repo "$REPO" --json state --jq '.state')"
+          if [ "$state" != "OPEN" ]; then
+            echo "Pull request #$PR_NUMBER is not open ($state); skipping."
+            exit 0
+          fi
+          # The pull_request run reports its result as a "Checks" check run on the
+          # PR head commit. Wait for it before deciding whether to merge.
+          for attempt in $(seq 1 60); do
+            mergeable="$(gh pr view "$PR_NUMBER" --repo "$REPO" --json mergeable --jq '.mergeable' || echo UNKNOWN)"
+            if [ "$mergeable" = "CONFLICTING" ]; then
+              echo "Pull request #$PR_NUMBER has merge conflicts; skipping auto-merge."
+              exit 0
+            fi
+            result="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+              --jq '[.check_runs[]? | select(.name == "Checks")] | max_by(.id) // null | if . == null then "" else "\(.status)\t\(.conclusion // "")" end' || true)"
+            status="${result%%$'\t'*}"
+            conclusion="${result#*$'\t'}"
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --delete-branch
+                # GITHUB_TOKEN-driven merges do not trigger push workflows,
+                # so dispatch the pipeline to deploy the merged result.
+                gh workflow run pipeline.yml --repo "$REPO" --ref main
+                exit 0
+              fi
+              echo "Checks concluded '$conclusion' for $HEAD_SHA; skipping auto-merge."
+              exit 0
+            fi
+            if [ "$attempt" -lt 60 ]; then
+              sleep 15
+            fi
+          done
+          echo "Timed out waiting for checks on $HEAD_SHA; skipping auto-merge."
