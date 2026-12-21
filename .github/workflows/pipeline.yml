@@ -1,5 +1,5 @@
-# Runs checks for pull requests and pushes, deploys passing main builds to
-# GitHub Pages, and auto-merges passing Dependabot pull requests.
+# Runs checks for pull requests and pushes and deploys passing main builds to
+# GitHub Pages.
 name: CI
 
 on:
@@ -10,11 +10,6 @@ on:
   # Runs checks on pull requests
   pull_request:
 
-  # Used only by the auto-merge job: Dependabot pull_request runs cannot use a
-  # write GITHUB_TOKEN, so merging happens from the base branch context.
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-
   # Allows running the pipeline manually from the Actions tab
   workflow_dispatch:
 
@@ -24,13 +19,12 @@ permissions:
 
 # Cancel superseded pull request runs, but never cancel a Pages deployment.
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request_target' && format('pr-{0}', github.event.pull_request.number)) || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
     name: Checks
-    if: github.event_name != 'pull_request_target'
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v4
@@ -83,59 +77,3 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-  auto-merge:
-    name: Auto-merge Dependabot PR
-    if: >-
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      startsWith(github.event.pull_request.head.ref, 'dependabot/')
-    runs-on: ubuntu-slim
-    timeout-minutes: 20
-    # Merging and re-dispatching the pipeline; this job never checks out PR code.
-    permissions:
-      contents: write
-      pull-requests: write
-      checks: read
-      actions: write
-    steps:
-      - name: Wait for checks and merge
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          state="$(gh pr view "$PR_NUMBER" --repo "$REPO" --json state --jq '.state')"
-          if [ "$state" != "OPEN" ]; then
-            echo "Pull request #$PR_NUMBER is not open ($state); skipping."
-            exit 0
-          fi
-          # The pull_request run reports its result as a "Checks" check run on the
-          # PR head commit. Wait for it before deciding whether to merge.
-          for attempt in $(seq 1 60); do
-            mergeable="$(gh pr view "$PR_NUMBER" --repo "$REPO" --json mergeable --jq '.mergeable' || echo UNKNOWN)"
-            if [ "$mergeable" = "CONFLICTING" ]; then
-              echo "Pull request #$PR_NUMBER has merge conflicts; skipping auto-merge."
-              exit 0
-            fi
-            result="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
-              --jq '[.check_runs[]? | select(.name == "Checks")] | max_by(.id) // null | if . == null then "" else "\(.status)\t\(.conclusion // "")" end' || true)"
-            status="${result%%$'\t'*}"
-            conclusion="${result#*$'\t'}"
-            if [ "$status" = "completed" ]; then
-              if [ "$conclusion" = "success" ]; then
-                gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --delete-branch
-                # GITHUB_TOKEN-driven merges do not trigger push workflows,
-                # so dispatch the pipeline to deploy the merged result.
-                gh workflow run pipeline.yml --repo "$REPO" --ref main
-                exit 0
-              fi
-              echo "Checks concluded '$conclusion' for $HEAD_SHA; skipping auto-merge."
-              exit 0
-            fi
-            if [ "$attempt" -lt 60 ]; then
-              sleep 15
-            fi
-          done
-          echo "Timed out waiting for checks on $HEAD_SHA; skipping auto-merge."

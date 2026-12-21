@@ -112,7 +112,7 @@ Playwright tests live in `e2e/` as `*.e2e.ts` (not `*.spec.ts`, so Bun's test ru
 Project layout: browser code is in `src/`, unit tests are in `tests/`, Playwright end-to-end tests are in `e2e/`, local dev/tooling scripts are in `scripts/`, and the deployable static site is `pages/`.
 
 ### Continuous integration and deployment
-GitHub Actions runs `bun run test` (typecheck + tests), `bun run build` and `bun run test:e2e` for every pull request and push to `main` (`.github/workflows/pipeline.yml`). Push and manually dispatched runs on `main` that pass the checks are deployed to GitHub Pages. Dependabot keeps the Bun lockfile and GitHub Actions versions up to date (`.github/dependabot.yml`); when a Dependabot pull request passes the checks, the pipeline's `auto-merge` job squash-merges it and dispatches a new pipeline run to deploy the result. Only pull requests authored by `dependabot[bot]` from `dependabot/*` branches are auto-merged. The auto-merge job runs in the base branch context (`pull_request_target`) only to obtain a write token, waits for the normal `pull_request` `Checks` result on the PR head commit, and never checks out or executes PR code.
+GitHub Actions runs `bun run test` (typecheck + tests), `bun run build` and `bun run test:e2e` for every pull request and push to `main` (`.github/workflows/pipeline.yml`). Push and manually dispatched runs on `main` that pass the checks are deployed to GitHub Pages. Dependabot keeps the Bun lockfile and GitHub Actions versions up to date (`.github/dependabot.yml`); its pull requests are reviewed and merged manually after the checks pass.
 
 Contributors and AI agents should also follow [AGENTIC.md](AGENTIC.md) for security, protocol-quality and testing practices.
 
