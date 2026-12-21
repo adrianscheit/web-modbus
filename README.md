@@ -38,9 +38,18 @@ Currently it is without a license, so legally the default policy is applicable (
 ### TODO
 - sending any frames, also with unknown function-codes and forbidden slave addresses
 - assigning data types to a specific slave addresses and its registries addresses
-- move the tests to a dedicated test framework like `jest`
+- improve test coverage (tests are run with `bun test`)
 
 ### Local development
+Requires [Bun](https://bun.sh/).
+
+```sh
+bun install # dependencies
+bun test # tests
+bun run build # bundle src/main.ts -> pages/main.js
+bun start # build and serve pages
+```
+
 ```sh
 git config --global user.name "<First Last>"
 git config --global user.email "<address@server.domain>"

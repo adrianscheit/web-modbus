@@ -4,10 +4,10 @@
   "description": "",
   "main": "src/main.ts",
   "scripts": {
-    "test": "jest",
-    "start": "npm run build && http-server -c-1 -o / pages",
-    "build": "webpack",
-    "d": "git pull && npm outdated && npm update && npm test && npm run build && git status && git commit -am. && git push"
+    "test": "bun test",
+    "start": "bun run build && http-server -c-1 -o / pages",
+    "build": "bun build ./src/main.ts --outdir ./pages --minify --target browser",
+    "d": "git pull && bun outdated && bun update && bun test && bun run build && git status"
   },
   "repository": {
     "type": "git",
@@ -20,13 +20,9 @@
   },
   "homepage": "https://github.com/adrianscheit/web-modbus#readme",
   "devDependencies": {
-    "@types/jest": "30",
+    "@types/bun": "^1.5.0",
     "@types/w3c-web-serial": "1",
     "http-server": "14",
-    "jest": "30",
-    "ts-jest": "29",
-    "ts-loader": "9",
-    "typescript": "6",
-    "webpack-cli": "7"
+    "typescript": "6"
   }
 }
