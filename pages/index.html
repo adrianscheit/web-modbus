@@ -174,6 +174,32 @@
                     <button type="button" id="clearSnifferButton">🗑️ Clear</button>
                 </div>
             </div>
+            <fieldset class="options" id="watchOptions">
+                <legend>Watched addresses (adds an extracted row when a matching address is covered)</legend>
+                <form name="watch">
+                    <div class="form-row">
+                        <label>
+                            Label
+                            <input type="text" name="label" maxlength="80" placeholder="e.g. Temperature" required />
+                        </label>
+                        <label>
+                            Slave address
+                            <input type="text" name="slaveAddress" placeholder="any" />
+                        </label>
+                        <label>
+                            Data address
+                            <input type="number" name="address" min="0" max="65535" step="1" placeholder="0-65535" required />
+                        </label>
+                        <label>
+                            Data format
+                            <select name="format" required></select>
+                        </label>
+                        <button type="submit" class="primary">➕ Add watch</button>
+                    </div>
+                </form>
+                <ul id="watchList" class="watch-list" hidden></ul>
+                <p class="hint">Watches are searched in newly added frames. Write requests are extracted directly; read responses are matched using the preceding read request for the same slave and function. Leave slave address empty or enter <code>any</code> to match all slaves. Formats: register formats apply to register functions (03/04/06/10); <code>Bool</code> applies to coil/discrete input functions (01/02/05/0F) and is shown as <code>true</code>/<code>false</code>. Reloading the page clears the watch list.</p>
+            </fieldset>
             <fieldset class="options">
                 <legend>Decode registers as (applies to newly received frames)</legend>
                 <div class="checkbox-row">
@@ -192,8 +218,9 @@
                     <thead>
                         <tr>
                             <th>Timestamp</th>
+                            <th>Type</th>
                             <th>Slave address</th>
-                            <th>Function</th>
+                            <th>Function / label</th>
                             <th>Data length</th>
                             <th>Data</th>
                             <th></th>

@@ -16,6 +16,9 @@
     --send-bg: #ddf4ff;
     --send-border: #0969da;
     --send-text: #0550ae;
+    --extracted-bg: #f3e8ff;
+    --extracted-border: #8250df;
+    --extracted-text: #6639ba;
     --hover: #eaeef2;
     --stripe: #f6f8fa;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -40,6 +43,9 @@
         --send-bg: #121d2f;
         --send-border: #4493f8;
         --send-text: #79c0ff;
+        --extracted-bg: #241b33;
+        --extracted-border: #a371f7;
+        --extracted-text: #d2a8ff;
         --hover: #262c36;
         --stripe: #1b2028;
     }
@@ -365,11 +371,42 @@ td.send {
     color: var(--send-text);
 }
 
-tbody>tr:nth-child(even) td:not(.error):not(.send) {
+td.extracted {
+    background-color: var(--extracted-bg);
+    color: var(--extracted-text);
+}
+
+.watch-list {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.watch-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    font-size: 0.8rem;
+}
+
+.watch-list li button {
+    padding: 0.1rem 0.4rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+tbody>tr:nth-child(even) td:not(.error):not(.send):not(.extracted) {
     background-color: var(--stripe);
 }
 
-tbody>tr:hover td:not(.error):not(.send) {
+tbody>tr:hover td:not(.error):not(.send):not(.extracted) {
     background-color: var(--hover);
 }
 

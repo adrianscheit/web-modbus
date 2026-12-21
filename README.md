@@ -39,6 +39,8 @@ Currently it is without a license, so legally the default policy is applicable (
     - Int32
     - Float32
     - Float64
+- watched data addresses: define a label, a slave address (or any), a data address and a data format; matching values are extracted as additional rows and CSV entries
+- sniffing table type column: frame received, frame sent, invalid frame and extracted user data are visually distinguished
 
 ### Protocol behavior and sniffer limitations
 This tool is a diagnostic sniffer, so framing is deliberately somewhat tolerant of noise while staying bounded by the Modbus serial-line limits:
@@ -46,6 +48,15 @@ This tool is a diagnostic sniffer, so framing is deliberately somewhat tolerant 
 - **RTU**: frames are found by scanning CRC-valid suffixes within a bounded candidate window of the maximum RTU ADU size (256 bytes). Leading garbage is reported as errored, valid frames embedded in noise are recovered, and fragmented or concatenated frames are reassembled. Invalid bytes cannot grow memory without bound. Because the scan is tolerant, CRC collisions in random noise are still possible (CRC is not a cryptographic check); results are a diagnostic aid, not a conformance test.
 - **RTU timing**: the silence timeout is based on the standard t3.5 interval (`3.5 × 11 bits / baud` up to 19200 baud, fixed 1.75 ms above) with a small 1 ms guard for browser timer granularity. Web Serial and JavaScript timers are not real-time, so exact t3.5/t1.5 character timing cannot be guaranteed (also noted on the page).
 - **ASCII**: frames must start with `:` and end with CR LF, use strict hexadecimal digits (lowercase accepted), validate LRC, and contain a payload of 2–254 bytes (address + function code + data). A new `:` resynchronizes after a malformed or incomplete frame, and untrusted input cannot grow the parser buffer beyond protocol bounds.
+
+### Watched data addresses
+In the **Watched addresses** fieldset of the sniffer section you can define labels for specific data addresses, each with a slave address (or **any**) and a data format (the register formats above plus **Bool**). Watches are kept in memory only and are cleared by reloading the page.
+
+- The watch list is applied to every frame added to the sniffing table. When a frame covers a watched address, an additional **🎯 extracted** row is added with the label and the decoded value in the selected format.
+- Write requests are decoded directly from the frame data: FC05/FC06 (single coil/register) and FC0F/FC10 (multiple coils/registers). Note that FC05/FC06 echoes from a slave carry the same address and value, so a sniffed write may produce extracted rows for both the request and the echo.
+- Read requests (FC01–FC04) do not contain values, so the response is correlated with the most recent read request for the same slave and function code. If the sniffer starts in the middle of a transaction, a response without a pending request cannot be mapped to addresses and produces no extracted row. Broadcast reads have no response.
+- Register formats apply to register functions (FC03/04/06/10) and map a watch address to register offset `(address - start) * 2` bytes; **Bool** applies to coil/discrete input functions (FC01/02/05/0F). Single-byte formats (Uint8/Int8) decode the high byte of the addressed register.
+- The extra **Type** column in the table (and in the CSV export) distinguishes `↓ received`, `↑ sent`, `⚠ invalid` and `🎯 extracted` rows. Extracted rows are included in the CSV download.
 
 ### Simulation mode
 Select **Connection source → Simulated network (no serial port)** in the connection form to try the app without any hardware. No serial port is requested or opened, and simulation mode also works in browsers without the Web Serial API.
@@ -71,8 +82,7 @@ Links to the official specification documents published by the Modbus Organizati
 Check the Modbus Organization site for the current official versions and terms before reusing or redistributing any specification document.
 
 ### TODO
-- assigning data types to a specific slave addresses and its registries addresses
-- unit testing for the DOM layer (`src/dom.ts`, `src/main.ts`) (decoding, framing, frame model and CSV-safe formatting are covered with `bun test --coverage`)
+- unit testing for the DOM layer (`src/dom.ts`, `src/main.ts`) (decoding, framing, frame model, watched address extraction and CSV-safe formatting are covered with `bun test --coverage`)
 
 ### Security
 `pages/index.html` sets a strict Content-Security-Policy (no inline scripts or styles) and a `no-referrer` referrer policy via `<meta>` tags.

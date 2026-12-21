@@ -1,3 +1,4 @@
+import {AddressWatchMatcher, formatByteSize, parseAddressWatch, WATCH_FORMATS, type AddressWatchInput, type WatchMatch} from "./address-watch";
 import {Converters} from "./converters";
 import {REGISTER_DATA_TYPES, type DecodeOptions} from "./data-field-strategy";
 import {Frame} from "./frame";
@@ -27,8 +28,9 @@ export class TableColumnButton extends TableDataColumn {
 }
 
 const maxTableRows = 1000;
-const csvHeader = '"Timestamp","Slave address","Function","Data length","Data"';
+const csvHeader = '"Timestamp","Type","Slave address","Function / label","Data length","Data"';
 const snifferLog = new SnifferLog(maxTableRows);
+const watchMatcher = new AddressWatchMatcher();
 const snifferTable: HTMLElement = document.querySelector('tbody')!;
 const insertSniffedRow = (columns: TableDataColumn[]): void => {
     const tr = document.createElement('tr');
@@ -42,15 +44,34 @@ const insertSniffedRow = (columns: TableDataColumn[]): void => {
         .filter((it): it is string => it !== undefined);
     snifferLog.addRow(csvCells);
 };
+const insertWatchMatches = (matches: readonly WatchMatch[]): void => {
+    matches.forEach((match) => {
+        const addressHex = match.address.toString(16).toUpperCase().padStart(4, '0');
+        insertSniffedRow([
+            new TableDataColumn(Frame.getDateTime(), 'extracted'),
+            new TableDataColumn('🎯 extracted', 'extracted'),
+            new TableDataColumn(
+                `${match.slaveAddress} = 0x${Converters.byteToHex(match.slaveAddress)}`,
+                'extracted'
+            ),
+            new TableDataColumn(`watch: ${match.label}`, 'extracted'),
+            new TableDataColumn(formatByteSize(match.format).toString(), 'extracted'),
+            new TableDataColumn(`${match.format} @ ${match.address} (0x${addressHex}) = ${match.value}`, 'extracted data'),
+            new TableDataColumn('', 'data', false),
+        ]);
+    });
+};
+
 export const insertFrameRow = (frame: Frame): void => {
     const type = frame.type;
     const typeLabel = type === 'send'
-        ? '↑ sent by this tool'
-        : type === 'error' ? '⚠ invalid' : '';
+        ? '↑ sent'
+        : type === 'error' ? '⚠ invalid' : '↓ received';
     const dataStatus = frame.getDataStatus();
     const dataClass = `${dataStatus === 'invalid' ? 'error' : type} data`;
     const columns = [
-        new TableDataColumn(`${Frame.getDateTime()}${typeLabel ? ` ${typeLabel}` : ''}`, type),
+        new TableDataColumn(Frame.getDateTime(), type),
+        new TableDataColumn(typeLabel, type),
         new TableDataColumn(
             frame.slaveAddress === undefined
                 ? ''
@@ -74,6 +95,7 @@ export const insertFrameRow = (frame: Frame): void => {
         columns.push(new TableDataColumn('', 'data', false));
     }
     insertSniffedRow(columns);
+    insertWatchMatches(watchMatcher.processFrame(frame));
 };
 
 export const getInputChecked = (name: string): boolean => {
@@ -88,6 +110,18 @@ export const getDecodeOptions = (): DecodeOptions => ({
 export const clearSniffingTable = (): void => {
     snifferTable.replaceChildren();
     snifferLog.clear();
+    watchMatcher.clearPending();
+};
+export const clearPendingWatches = (): void => {
+    watchMatcher.clearPending();
+};
+export const addAddressWatch = (input: AddressWatchInput): void => {
+    watchMatcher.add(parseAddressWatch(input));
+    Dom.renderWatchList();
+};
+export const removeAddressWatch = (index: number): void => {
+    watchMatcher.remove(index);
+    Dom.renderWatchList();
 };
 export const downloadAllSniffedEntries = (): void => {
     const csvString = snifferLog.toCsv(csvHeader);
@@ -104,10 +138,10 @@ export const downloadAllSniffedEntries = (): void => {
 
 class DomForm<T> {
     submit?: (data: T) => void;
-    private readonly fieldset: HTMLFieldSetElement;
+    private readonly fieldset?: HTMLFieldSetElement;
 
     constructor(private readonly element: HTMLFormElement) {
-        this.fieldset = element.querySelector('fieldset')!;
+        this.fieldset = element.querySelector('fieldset') ?? undefined;
         element.addEventListener('submit', (event) => {
             event.preventDefault();
             this.submit?.(this.getFormData());
@@ -136,7 +170,9 @@ class DomForm<T> {
     }
 
     setFieldsetDisabled(disabled: boolean): void {
-        this.fieldset.disabled = disabled;
+        if (this.fieldset) {
+            this.fieldset.disabled = disabled;
+        }
     }
 }
 
@@ -176,10 +212,18 @@ export interface SendFormData {
     hexData: string;
 }
 
+export interface WatchFormData {
+    label: string;
+    slaveAddress: string;
+    address: string;
+    format: string;
+}
+
 export class Dom {
     static readonly successText = new DomText(document.querySelector('p.success')!);
     static readonly serialForm = new DomForm<ConnectionFormData>(document.querySelector('form[name=serial]')!);
     static readonly sendForm = new DomForm<SendFormData>(document.querySelector('form[name=send]')!);
+    static readonly watchForm = new DomForm<WatchFormData>(document.querySelector('form[name=watch]')!);
     static readonly downloadSnifferButton = document.getElementById('downloadSnifferButton')!;
     static readonly clearSnifferButton = document.getElementById('clearSnifferButton')!;
     static readonly disconnectButton = document.getElementById('disconnectButton') as HTMLButtonElement;
@@ -193,6 +237,8 @@ export class Dom {
     private static readonly simulationInfo = document.getElementById('simulationInfo')!;
     private static readonly simulateTrafficRow = document.getElementById('simulateTrafficRow')!;
     private static readonly simulatedDevicesList = document.getElementById('simulatedDevices')!;
+    private static readonly watchFormatSelect = document.querySelector('select[name=format]') as HTMLSelectElement;
+    private static readonly watchList = document.getElementById('watchList')!;
 
     static reportError(error?: any): void {
         console.error(error);
@@ -225,6 +271,39 @@ export class Dom {
         this.functionCodeSelect.value = '3';
         this.functionCodeSelect.addEventListener('change', () => this.syncFunctionCodeFields(true));
         this.syncFunctionCodeFields();
+    }
+
+    static setupWatchForm(): void {
+        this.watchFormatSelect.replaceChildren();
+        WATCH_FORMATS.forEach((format) => {
+            const option = document.createElement('option');
+            option.value = format;
+            option.appendChild(document.createTextNode(format));
+            this.watchFormatSelect.appendChild(option);
+        });
+        this.watchFormatSelect.value = 'Uint16';
+        this.renderWatchList();
+    }
+
+    static renderWatchList(): void {
+        this.watchList.replaceChildren();
+        watchMatcher.list.forEach((watch, index) => {
+            const item = document.createElement('li');
+            const description = document.createElement('span');
+            const slaveText = watch.slaveAddress === undefined ? 'any' : watch.slaveAddress.toString();
+            const addressHex = watch.address.toString(16).toUpperCase().padStart(4, '0');
+            description.appendChild(document.createTextNode(
+                `${watch.label} — slave ${slaveText}, address ${watch.address} (0x${addressHex}), ${watch.format}`
+            ));
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.appendChild(document.createTextNode('✕ Remove'));
+            removeButton.addEventListener('click', () => removeAddressWatch(index));
+            item.appendChild(description);
+            item.appendChild(removeButton);
+            this.watchList.appendChild(item);
+        });
+        this.watchList.hidden = watchMatcher.list.length === 0;
     }
 
     static setupSimulationInfo(devices: readonly SimulatedDeviceInfo[]): void {

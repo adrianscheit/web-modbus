@@ -1,7 +1,7 @@
 /// <reference types="w3c-web-serial" />
 
 import {ModeStrategy, ReportType} from "./mode/mode-strategy";
-import {clearSniffingTable, Dom, downloadAllSniffedEntries, getDecodeOptions, getInputChecked, insertFrameRow} from "./dom";
+import {addAddressWatch, clearPendingWatches, clearSniffingTable, Dom, downloadAllSniffedEntries, getDecodeOptions, getInputChecked, insertFrameRow} from "./dom";
 import {Frame} from "./frame";
 import {RtuModeStrategy} from "./mode/rtu-mode-strategy";
 import {AsciiModeStrategy} from "./mode/ascii-mode-strategy";
@@ -18,7 +18,24 @@ if (!serial) {
 Dom.clearSnifferButton.addEventListener('click', () => clearSniffingTable());
 Dom.downloadSnifferButton.addEventListener('click', () => downloadAllSniffedEntries());
 Dom.setupFunctionCodeSelect();
+Dom.setupWatchForm();
 Dom.setupSimulationInfo(createDefaultSimulatedNetwork().slaves);
+
+Dom.watchForm.submit = (formData) => {
+    Dom.clearError();
+    Dom.clearSuccess();
+    try {
+        addAddressWatch({
+            label: formData.label,
+            slaveAddress: formData.slaveAddress,
+            address: formData.address,
+            format: formData.format,
+        });
+        Dom.watchForm.setFormData({label: '', slaveAddress: '', address: ''});
+    } catch (e: any) {
+        Dom.reportError(e?.message || String(e));
+    }
+};
 
 const getModeReport = (bytes: number[], type: ReportType): void =>
     insertFrameRow(new Frame(bytes, type, getDecodeOptions()));
@@ -131,6 +148,7 @@ const runSession = async (
     isSimulation: boolean
 ): Promise<void> => {
     Dom.clearError();
+    clearPendingWatches();
     Dom.serialForm.setFieldsetDisabled(true);
     try {
         const session = await open();
@@ -153,6 +171,7 @@ const runSession = async (
         send = undefined;
         disconnect = undefined;
         simulationSession = false;
+        clearPendingWatches();
         Dom.setConnected(false);
         Dom.serialForm.setFieldsetDisabled(false);
         Dom.clearSuccess();
