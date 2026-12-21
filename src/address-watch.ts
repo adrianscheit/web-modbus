@@ -5,27 +5,26 @@ import {
     AddressRegister,
     AddressBoolean,
     Booleans,
+    decodeRegisterValue,
+    REGISTER_DATA_TYPE_INFO,
     REGISTER_DATA_TYPES,
     Registers,
     type RegisterDataType
 } from "./data-field-strategy";
+import {FunctionCodes} from "./function-codes";
 import type {Frame} from "./frame";
 
 export type WatchFormat = RegisterDataType | 'Bool';
 
 export const WATCH_FORMATS: readonly WatchFormat[] = [...REGISTER_DATA_TYPES, 'Bool'];
 
-const FORMAT_BYTE_SIZES: Readonly<Record<WatchFormat, number>> = {
-    Uint8: 1,
-    Int8: 1,
-    Uint16: 2,
-    Int16: 2,
-    Uint32: 4,
-    Int32: 4,
-    Float32: 4,
-    Float64: 8,
-    Bool: 1,
-};
+export const DEFAULT_WATCH_FORMAT: WatchFormat = 'Uint16';
+
+const REGISTER_BYTE_SIZES: Readonly<Record<RegisterDataType, number>> = Object.fromEntries(
+    REGISTER_DATA_TYPES.map((type) => [type, REGISTER_DATA_TYPE_INFO[type].byteSize])
+) as Record<RegisterDataType, number>;
+
+const FORMAT_BYTE_SIZES: Readonly<Record<WatchFormat, number>> = {...REGISTER_BYTE_SIZES, Bool: 1};
 
 /** Number of Modbus data addresses (registers/coils) spanned by a watch format. */
 export const formatRegisterSpan = (format: WatchFormat): number =>
@@ -90,27 +89,8 @@ export const parseAddressWatch = (input: AddressWatchInput): AddressWatch => {
     return {label, slaveAddress, address, format: input.format as WatchFormat};
 };
 
-const decodeRegisterValue = (bytes: number[], byteOffset: number, format: RegisterDataType): string => {
-    const view = new DataView(new Uint8Array(bytes).buffer);
-    switch (format) {
-        case 'Uint8':
-            return view.getUint8(byteOffset).toString();
-        case 'Int8':
-            return view.getInt8(byteOffset).toString();
-        case 'Uint16':
-            return view.getUint16(byteOffset, false).toString();
-        case 'Int16':
-            return view.getInt16(byteOffset, false).toString();
-        case 'Uint32':
-            return view.getUint32(byteOffset, false).toString();
-        case 'Int32':
-            return view.getInt32(byteOffset, false).toString();
-        case 'Float32':
-            return view.getFloat32(byteOffset, false).toString();
-        case 'Float64':
-            return view.getFloat64(byteOffset, false).toString();
-    }
-};
+const decodeRegisterValueAsString = (bytes: number[], byteOffset: number, format: RegisterDataType): string =>
+    decodeRegisterValue(bytes, byteOffset, format).toString();
 
 interface PendingRead {
     readonly startAddress: number;
@@ -157,25 +137,23 @@ export class AddressWatchMatcher {
             return matches;
         }
         const slave = frame.slaveAddress;
-        switch (frame.functionCode) {
-            case 0x01:
-            case 0x02:
+        switch (FunctionCodes.getKind(frame.functionCode)) {
+            case 'read-bits':
                 this.processCoilRead(frame, slave, frame.functionCode, matches);
                 break;
-            case 0x03:
-            case 0x04:
+            case 'read-registers':
                 this.processRegisterRead(frame, slave, frame.functionCode, matches);
                 break;
-            case 0x05:
+            case 'write-single-coil':
                 this.processWriteSingleCoil(frame, slave, matches);
                 break;
-            case 0x06:
+            case 'write-single-register':
                 this.processWriteSingleRegister(frame, slave, matches);
                 break;
-            case 0x0f:
+            case 'write-multiple-coils':
                 this.processWriteMultipleCoils(frame, slave, matches);
                 break;
-            case 0x10:
+            case 'write-multiple-registers':
                 this.processWriteMultipleRegisters(frame, slave, matches);
                 break;
             default:
@@ -251,7 +229,7 @@ export class AddressWatchMatcher {
                 slaveAddress: slave,
                 address: watch.address,
                 format: watch.format,
-                value: decodeRegisterValue(bytes, 0, watch.format),
+                value: decodeRegisterValueAsString(bytes, 0, watch.format),
             });
         }
     }
@@ -293,7 +271,7 @@ export class AddressWatchMatcher {
                 slaveAddress: slave,
                 address: watch.address,
                 format: watch.format,
-                value: decodeRegisterValue(dataField, byteOffset, watch.format),
+                value: decodeRegisterValueAsString(dataField, byteOffset, watch.format),
             });
         }
     }

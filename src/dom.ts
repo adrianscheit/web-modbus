@@ -1,6 +1,6 @@
-import {AddressWatchMatcher, formatByteSize, parseAddressWatch, WATCH_FORMATS, type AddressWatchInput, type WatchMatch} from "./address-watch";
+import {AddressWatchMatcher, DEFAULT_WATCH_FORMAT, formatByteSize, parseAddressWatch, WATCH_FORMATS, type AddressWatchInput, type WatchMatch} from "./address-watch";
 import {Converters} from "./converters";
-import {REGISTER_DATA_TYPES, type DecodeOptions} from "./data-field-strategy";
+import {DEFAULT_REGISTER_DECODE_TYPES, REGISTER_DATA_TYPES, type DecodeOptions} from "./data-field-strategy";
 import {Frame} from "./frame";
 import {FunctionCodes} from "./function-codes";
 import {SnifferLog} from "./sniffer-log";
@@ -241,6 +241,7 @@ export class Dom {
     private static readonly simulateTrafficRow = document.getElementById('simulateTrafficRow')!;
     private static readonly simulatedDevicesList = document.getElementById('simulatedDevices')!;
     private static readonly watchFormatSelect = document.querySelector<HTMLSelectElement>('select[name=format]');
+    private static readonly decodeFormatOptions = document.getElementById('decodeFormatOptions');
     private static readonly watchList = document.getElementById('watchList');
 
     static reportError(error?: any): void {
@@ -286,9 +287,28 @@ export class Dom {
                 option.appendChild(document.createTextNode(format));
                 formatSelect.appendChild(option);
             });
-            formatSelect.value = 'Uint16';
+            formatSelect.value = DEFAULT_WATCH_FORMAT;
         }
         this.renderWatchList();
+    }
+
+    static setupDecodeFormatCheckboxes(): void {
+        const container = this.decodeFormatOptions;
+        if (!container) {
+            return;
+        }
+        container.replaceChildren();
+        const defaults = new Set(DEFAULT_REGISTER_DECODE_TYPES);
+        REGISTER_DATA_TYPES.forEach((format) => {
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = format;
+            checkbox.checked = defaults.has(format);
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(format));
+            container.appendChild(label);
+        });
     }
 
     static renderWatchList(): void {

@@ -19,6 +19,7 @@ Dom.clearSnifferButton.addEventListener('click', () => clearSniffingTable());
 Dom.downloadSnifferButton.addEventListener('click', () => downloadAllSniffedEntries());
 Dom.setupFunctionCodeSelect();
 Dom.setupWatchForm();
+Dom.setupDecodeFormatCheckboxes();
 Dom.setupSimulationInfo(createDefaultSimulatedNetwork().slaves);
 
 const watchForm = Dom.watchForm;

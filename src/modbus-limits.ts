@@ -39,10 +39,30 @@ export const MODBUS_MAX_READ_REGISTERS_QUANTITY = 125;
 export const MODBUS_MAX_WRITE_COILS_QUANTITY = 1968;
 export const MODBUS_MAX_WRITE_REGISTERS_QUANTITY = 123;
 
-// Modbus exception response codes.
+// Modbus exception response codes and their standard descriptions.
 export const MODBUS_EXCEPTION_ILLEGAL_FUNCTION = 0x01;
 export const MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS = 0x02;
 export const MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE = 0x03;
+export const MODBUS_EXCEPTION_SERVER_DEVICE_FAILURE = 0x04;
+export const MODBUS_EXCEPTION_ACKNOWLEDGE = 0x05;
+export const MODBUS_EXCEPTION_SERVER_DEVICE_BUSY = 0x06;
+export const MODBUS_EXCEPTION_NEGATIVE_ACKNOWLEDGE = 0x07;
+export const MODBUS_EXCEPTION_MEMORY_PARITY_ERROR = 0x08;
+export const MODBUS_EXCEPTION_GATEWAY_PATH_UNAVAILABLE = 0x10;
+export const MODBUS_EXCEPTION_GATEWAY_TARGET_FAILED = 0x11;
+
+export const MODBUS_EXCEPTION_DESCRIPTIONS: ReadonlyMap<number, string> = new Map<number, string>([
+    [MODBUS_EXCEPTION_ILLEGAL_FUNCTION, 'Illegal Function'],
+    [MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS, 'Illegal Data Address'],
+    [MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE, 'Illegal Data Value'],
+    [MODBUS_EXCEPTION_SERVER_DEVICE_FAILURE, 'Server Device Failure'],
+    [MODBUS_EXCEPTION_ACKNOWLEDGE, 'Acknowledge'],
+    [MODBUS_EXCEPTION_SERVER_DEVICE_BUSY, 'Server Device Busy'],
+    [MODBUS_EXCEPTION_NEGATIVE_ACKNOWLEDGE, 'Negative Acknowledge'],
+    [MODBUS_EXCEPTION_MEMORY_PARITY_ERROR, 'Memory Parity Error'],
+    [MODBUS_EXCEPTION_GATEWAY_PATH_UNAVAILABLE, 'Gateway Path Unavailable'],
+    [MODBUS_EXCEPTION_GATEWAY_TARGET_FAILED, 'Gateway Target Device Failed to Respond'],
+]);
 
 // Standard stop bits: 2 when no parity is used, 1 when parity is used.
 export const MODBUS_STOP_BITS_WITHOUT_PARITY = 2;

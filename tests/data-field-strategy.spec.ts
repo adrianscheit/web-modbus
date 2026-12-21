@@ -5,12 +5,31 @@ import {
     AddressQuantityRegisters,
     AddressRegister,
     Booleans,
+    DEFAULT_REGISTER_DECODE_TYPES,
+    decodeRegisterValue,
     Exception,
+    REGISTER_DATA_TYPE_INFO,
+    REGISTER_DATA_TYPES,
     Registers,
     type RegisterDataType
 } from "../src/data-field-strategy";
 
 describe('data-field-strategy', () => {
+    describe('register data type metadata', () => {
+        test('defines metadata for every register data type in order', () => {
+            expect(Object.keys(REGISTER_DATA_TYPE_INFO)).toEqual([...REGISTER_DATA_TYPES]);
+        });
+
+        test('exposes the default decoded register types', () => {
+            expect(DEFAULT_REGISTER_DECODE_TYPES).toEqual(['Int16', 'Float32']);
+        });
+
+        test('decodes a single value at a byte offset', () => {
+            expect(decodeRegisterValue([0x41, 0xA0, 0x00, 0x00], 0, 'Float32')).toBe(20);
+            expect(decodeRegisterValue([0x00, 0x2A], 1, 'Uint8')).toBe(0x2A);
+        });
+    });
+
     describe('AddressQuantity', () => {
         test('decodes address and quantity as big-endian 16-bit values', () => {
             const result = new AddressQuantity([0x00, 0x10, 0x00, 0x02]);

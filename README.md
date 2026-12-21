@@ -19,6 +19,7 @@ Currently it is without a license, so legally the default policy is applicable (
 - if the Modbus network does not work at all, this software will propably not help, first you should use a real osciloscope, where many problems, like missing terminators (typically 120 Ohm) are directly visible on the display (at edges of each bit are not squer), and where baud-rates can be also calculated (from distance between bits)
 - obviously: all devices on a Modbus BUS, should be configured to the same Modbus mode, boud-rate and parity
 - Modbus BUS will be empty if master is disconnected or malfunctioning
+- the page requires JavaScript; browsers with JavaScript disabled show a `<noscript>` notice
 
 ### Done
 - opening serial port and disconnecting cleanly
@@ -41,6 +42,7 @@ Currently it is without a license, so legally the default policy is applicable (
     - Float64
 - watched data addresses: define a label, a slave address (or any), a data address and a data format; matching values are extracted as additional rows and CSV entries
 - sniffing table type column: frame received, frame sent, invalid frame and extracted user data are visually distinguished
+- function code and data format lists in the UI (send form, watched addresses and decode options) are generated from a single source of truth in `src/` instead of being duplicated in `pages/index.html`
 
 ### Protocol behavior and sniffer limitations
 This tool is a diagnostic sniffer, so framing is deliberately somewhat tolerant of noise while staying bounded by the Modbus serial-line limits:

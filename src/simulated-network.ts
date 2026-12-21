@@ -1,3 +1,4 @@
+import {FunctionCodes, ModbusFunctionCode} from "./function-codes";
 import {
     MODBUS_ADDRESS_SPACE_SIZE,
     MODBUS_BROADCAST_ADDRESS,
@@ -14,14 +15,14 @@ import {
 
 export const SIMULATED_DEFAULT_ADDRESS_SPACE = 10000;
 
-const FUNCTION_READ_COILS = 0x01;
-const FUNCTION_READ_DISCRETE_INPUTS = 0x02;
-const FUNCTION_READ_HOLDING_REGISTERS = 0x03;
-const FUNCTION_READ_INPUT_REGISTERS = 0x04;
-const FUNCTION_WRITE_SINGLE_COIL = 0x05;
-const FUNCTION_WRITE_SINGLE_REGISTER = 0x06;
-const FUNCTION_WRITE_MULTIPLE_COILS = 0x0f;
-const FUNCTION_WRITE_MULTIPLE_REGISTERS = 0x10;
+const FUNCTION_READ_COILS = ModbusFunctionCode.ReadCoils;
+const FUNCTION_READ_DISCRETE_INPUTS = ModbusFunctionCode.ReadDiscreteInputs;
+const FUNCTION_READ_HOLDING_REGISTERS = ModbusFunctionCode.ReadHoldingRegisters;
+const FUNCTION_READ_INPUT_REGISTERS = ModbusFunctionCode.ReadInputRegisters;
+const FUNCTION_WRITE_SINGLE_COIL = ModbusFunctionCode.WriteSingleCoil;
+const FUNCTION_WRITE_SINGLE_REGISTER = ModbusFunctionCode.WriteSingleRegister;
+const FUNCTION_WRITE_MULTIPLE_COILS = ModbusFunctionCode.WriteMultipleCoils;
+const FUNCTION_WRITE_MULTIPLE_REGISTERS = ModbusFunctionCode.WriteMultipleRegisters;
 
 const COIL_ON = 0xff00;
 const COIL_OFF = 0x0000;
@@ -56,10 +57,7 @@ const packRegisters = (values: readonly number[]): number[] =>
     values.flatMap((value) => [(value >> 8) & 0xff, value & 0xff]);
 
 const isBroadcastFunctionCode = (functionCode: number): boolean =>
-    functionCode === FUNCTION_WRITE_SINGLE_COIL ||
-    functionCode === FUNCTION_WRITE_SINGLE_REGISTER ||
-    functionCode === FUNCTION_WRITE_MULTIPLE_COILS ||
-    functionCode === FUNCTION_WRITE_MULTIPLE_REGISTERS;
+    FunctionCodes.isBroadcastable(functionCode);
 
 export interface SimulatedSlaveOptions {
     readonly name?: string;

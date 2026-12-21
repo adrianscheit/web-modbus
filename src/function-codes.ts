@@ -12,72 +12,112 @@ import {
     Registers
 } from "./data-field-strategy";
 
+/** Modbus application protocol function codes used by this tool. */
+export const ModbusFunctionCode = {
+    ReadCoils: 0x01,
+    ReadDiscreteInputs: 0x02,
+    ReadHoldingRegisters: 0x03,
+    ReadInputRegisters: 0x04,
+    WriteSingleCoil: 0x05,
+    WriteSingleRegister: 0x06,
+    ReadExceptionsStatus: 0x07,
+    DiagnosticTest: 0x08,
+    WriteMultipleCoils: 0x0f,
+    WriteMultipleRegisters: 0x10,
+    IdentifyDeviceServer: 0x11,
+} as const;
+
+/** Broad category of a function code, used to pick decoding and request handling. */
+export type FunctionCodeKind =
+    | 'read-bits'
+    | 'read-registers'
+    | 'write-single-coil'
+    | 'write-single-register'
+    | 'write-multiple-coils'
+    | 'write-multiple-registers';
+
+const BROADCASTABLE_KINDS: ReadonlySet<FunctionCodeKind> = new Set<FunctionCodeKind>([
+    'write-single-coil',
+    'write-single-register',
+    'write-multiple-coils',
+    'write-multiple-registers'
+]);
+
 interface FunctionCodeDetails {
     readonly code: number;
     readonly description: string;
+    readonly kind?: FunctionCodeKind;
     readonly masterRequestStrategy?: DataFieldStrategy;
     readonly slaveResponseStrategy?: DataFieldStrategy;
 }
 
 const allFunctionCodeDetails: ReadonlySet<FunctionCodeDetails> = new Set<FunctionCodeDetails>([
     {
-        code: 0x01,
+        code: ModbusFunctionCode.ReadCoils,
         description: 'Read Coils',
+        kind: 'read-bits',
         masterRequestStrategy: AddressQuantity,
         slaveResponseStrategy: Booleans
     },
     {
-        code: 0x02,
+        code: ModbusFunctionCode.ReadDiscreteInputs,
         description: 'Read Discrete Inputs',
+        kind: 'read-bits',
         masterRequestStrategy: AddressQuantity,
         slaveResponseStrategy: Booleans
     },
     {
-        code: 0x03,
+        code: ModbusFunctionCode.ReadHoldingRegisters,
         description: 'Read Holding Registers',
+        kind: 'read-registers',
         masterRequestStrategy: AddressQuantity,
         slaveResponseStrategy: Registers
     },
     {
-        code: 0x04,
+        code: ModbusFunctionCode.ReadInputRegisters,
         description: 'Read Input Registers',
+        kind: 'read-registers',
         masterRequestStrategy: AddressQuantity,
         slaveResponseStrategy: Registers
     },
     {
-        code: 0x05,
+        code: ModbusFunctionCode.WriteSingleCoil,
         description: 'Write Single Coil',
+        kind: 'write-single-coil',
         masterRequestStrategy: AddressBoolean,
         slaveResponseStrategy: AddressBoolean
     },
     {
-        code: 0x06,
+        code: ModbusFunctionCode.WriteSingleRegister,
         description: 'Write Single Register',
+        kind: 'write-single-register',
         masterRequestStrategy: AddressRegister,
         slaveResponseStrategy: AddressRegister
     },
     {
-        code: 0x07,
+        code: ModbusFunctionCode.ReadExceptionsStatus,
         description: 'Read Exceptions Status'
     },
     {
-        code: 0x08,
+        code: ModbusFunctionCode.DiagnosticTest,
         description: 'Diagnostic Test'
     },
     {
-        code: 0x0f,
+        code: ModbusFunctionCode.WriteMultipleCoils,
         description: 'Write Multiple Coils',
+        kind: 'write-multiple-coils',
         masterRequestStrategy: AddressQuantityBooleans,
         slaveResponseStrategy: AddressQuantity
     },
     {
-        code: 0x10,
+        code: ModbusFunctionCode.WriteMultipleRegisters,
         description: 'Write Multiple Registers',
+        kind: 'write-multiple-registers',
         masterRequestStrategy: AddressQuantityRegisters,
         slaveResponseStrategy: AddressQuantity
     },
     {
-        code: 0x11,
+        code: ModbusFunctionCode.IdentifyDeviceServer,
         description: 'Identify Device Server'
     },
 ]);
@@ -96,6 +136,19 @@ export class FunctionCodes {
         .filter((it) => it.slaveResponseStrategy)
         .map((it) => [it.code, it.slaveResponseStrategy!])
     );
+    static kinds: ReadonlyMap<number, FunctionCodeKind> = new Map<number, FunctionCodeKind>([...allFunctionCodeDetails]
+        .filter((it) => it.kind)
+        .map((it) => [it.code, it.kind!])
+    );
+
+    static getKind(code: number): FunctionCodeKind | undefined {
+        return this.kinds.get(code);
+    }
+
+    static isBroadcastable(code: number): boolean {
+        const kind = this.kinds.get(code);
+        return kind !== undefined && BROADCASTABLE_KINDS.has(kind);
+    }
 
     static getDescription(code: number | undefined): string {
         if (code === undefined) {

@@ -22,6 +22,12 @@
         <p>Modbus RTU / ASCII sniffer and frame sender over Web Serial or a simulated network.</p>
     </header>
 
+    <noscript>
+        <div class="status">
+            <p class="error" role="alert">This tool requires JavaScript. Please enable JavaScript in your browser to use WEB Modbus.</p>
+        </div>
+    </noscript>
+
     <details class="notice">
         <summary>ℹ️ Notice &amp; limitations</summary>
         <ul>
@@ -192,36 +198,17 @@
                         </label>
                         <label>
                             Data format
-                            <select name="format" required>
-                                <option value="Uint8">Uint8</option>
-                                <option value="Int8">Int8</option>
-                                <option value="Uint16" selected>Uint16</option>
-                                <option value="Int16">Int16</option>
-                                <option value="Uint32">Uint32</option>
-                                <option value="Int32">Int32</option>
-                                <option value="Float32">Float32</option>
-                                <option value="Float64">Float64</option>
-                                <option value="Bool">Bool</option>
-                            </select>
+                            <select name="format" required></select>
                         </label>
                         <button type="submit" class="primary">➕ Add watch</button>
                     </div>
                 </form>
                 <ul id="watchList" class="watch-list" hidden></ul>
-                <p class="hint">Watches are searched in newly added frames. Write requests are extracted directly; read responses are matched using the preceding read request for the same slave and function. Leave slave address empty or enter <code>any</code> to match all slaves. Formats: register formats apply to register functions (03/04/06/10); <code>Bool</code> applies to coil/discrete input functions (01/02/05/0F) and is shown as <code>true</code>/<code>false</code>. Reloading the page clears the watch list.</p>
+                <p class="hint">Watches are searched in newly added frames. Write requests are extracted directly; read responses are matched using the preceding read request for the same slave and function. Leave slave address empty or enter <code>any</code> to match all slaves. Formats: register formats apply to register read/write functions; <code>Bool</code> applies to coil and discrete input functions and is shown as <code>true</code>/<code>false</code>. Reloading the page clears the watch list.</p>
             </fieldset>
             <fieldset class="options">
                 <legend>Decode registers as (applies to newly received frames)</legend>
-                <div class="checkbox-row">
-                    <label><input type="checkbox" name="Uint8" />Uint8</label>
-                    <label><input type="checkbox" name="Int8" />Int8</label>
-                    <label><input type="checkbox" name="Uint16" />Uint16</label>
-                    <label><input type="checkbox" checked name="Int16" />Int16</label>
-                    <label><input type="checkbox" name="Uint32" />Uint32</label>
-                    <label><input type="checkbox" name="Int32" />Int32</label>
-                    <label><input type="checkbox" checked name="Float32" />Float32</label>
-                    <label><input type="checkbox" name="Float64" />Float64</label>
-                </div>
+                <div class="checkbox-row" id="decodeFormatOptions"></div>
             </fieldset>
             <div class="table-wrap">
                 <table>
@@ -244,7 +231,7 @@
 
     <!-- Bump the ?v query whenever main.js changes an HTML contract (table columns, form fields, options)
          so browsers do not pair a stale cached bundle with the updated page. -->
-    <script src="main.js?v=2"></script>
+    <script src="main.js?v=3"></script>
 </body>
 
 </html>

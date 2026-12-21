@@ -1,17 +1,23 @@
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
-import {WATCH_FORMATS} from "../src/address-watch";
 
 const html = readFileSync(join(process.cwd(), "pages", "index.html"), "utf8");
 
 describe('pages/index.html', () => {
-    test('data format select lists all supported watch formats by default', () => {
+    test('leaves watch data format options to be generated from source', () => {
         const select = html.match(/<select name="format"[^>]*>([\s\S]*?)<\/select>/);
         expect(select).not.toBeNull();
+        expect(select![1].trim()).toBe('');
+    });
 
-        const values = [...select![1].matchAll(/<option value="([^"]+)"/g)].map((it) => it[1]);
-        expect(values).toEqual([...WATCH_FORMATS]);
-        expect(html).toContain('<option value="Uint16" selected>Uint16</option>');
+    test('leaves decode format checkboxes to be generated from source', () => {
+        const container = html.match(/<div[^>]*id="decodeFormatOptions"[^>]*>([\s\S]*?)<\/div>/);
+        expect(container).not.toBeNull();
+        expect(container![1].trim()).toBe('');
+    });
+
+    test('shows a noscript notice that JavaScript is required', () => {
+        expect(html).toMatch(/<noscript>[\s\S]*JavaScript[\s\S]*<\/noscript>/);
     });
 
     test('loads the generated bundle with a cache-busting query', () => {

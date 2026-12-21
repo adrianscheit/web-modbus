@@ -1,5 +1,6 @@
 import {
     AddressWatchMatcher,
+    DEFAULT_WATCH_FORMAT,
     formatByteSize,
     formatRegisterSpan,
     parseAddressWatch,
@@ -22,6 +23,10 @@ describe('address-watch', () => {
             expect(WATCH_FORMATS).toEqual([
                 'Uint8', 'Int8', 'Uint16', 'Int16', 'Uint32', 'Int32', 'Float32', 'Float64', 'Bool'
             ]);
+        });
+
+        test('defaults the watch format to Uint16', () => {
+            expect(DEFAULT_WATCH_FORMAT).toBe('Uint16');
         });
 
         test('reports byte sizes and register spans', () => {
