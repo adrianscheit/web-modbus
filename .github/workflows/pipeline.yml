@@ -33,7 +33,7 @@ jobs:
     if: github.event_name != 'pull_request_target'
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -63,7 +63,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use Bun
         uses: oven-sh/setup-bun@v2
         with:
