@@ -7,6 +7,13 @@ export const MODBUS_RTU_MAX_ADU_BYTES = 256;
 // ASCII ADU payload without LRC: address (1) + function code (1) + data (0..252)
 export const MODBUS_ASCII_MIN_PAYLOAD_BYTES = 2;
 export const MODBUS_ASCII_MAX_PAYLOAD_BYTES = 254;
+
+// Maximum data field bytes: RTU ADU (256) minus address, function code and CRC (4),
+// or ASCII payload (254) minus address and function code (2) — both 252.
+export const MODBUS_MAX_DATA_FIELD_BYTES = Math.min(
+    MODBUS_RTU_MAX_ADU_BYTES - 4,
+    MODBUS_ASCII_MAX_PAYLOAD_BYTES - 2
+);
 // ':' + (payload + LRC) * 2 hex chars + CR LF
 export const MODBUS_ASCII_MAX_ADU_CHARS = 513;
 

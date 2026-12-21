@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "rootDir": "./src",
+    "rootDir": "./",
     "types": ["bun", "bun-types/test-globals"],
     "ignoreDeprecations": "6.0",
 

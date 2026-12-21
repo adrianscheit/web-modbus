@@ -8,15 +8,14 @@ export class Frame {
     readonly masterRequest?: StrategyResult;
     readonly slaveResponse?: StrategyResult;
     readonly hexData: string;
+    readonly type: 'error' | 'send' | '';
 
-    constructor(readonly data: number[], readonly type: 'error' | 'send' | '') {
+    constructor(readonly data: number[], type: 'error' | 'send' | '') {
         this.slaveAddress = data.shift()!;
         this.functionCode = data.shift();
-        if (this.functionCode === undefined) {
-            type = 'error';
-        }
+        this.type = this.functionCode === undefined ? 'error' : type;
         this.hexData = Converters.bytesAsHex(data);
-        if (type !== 'error') {
+        if (this.type !== 'error') {
             this.masterRequest = FunctionCodes.newMasterRequest(this.functionCode!, data);
             this.slaveResponse = FunctionCodes.newSlaveResponse(this.functionCode!, data);
         }
@@ -36,13 +35,18 @@ export class Frame {
     }
 
     getRow(): TableDataColumn[] {
+        const typeLabel = this.type === 'send'
+            ? '↑ sent by this tool'
+            : this.type === 'error' ? '⚠ invalid' : '';
         return [
-            new TableDataColumn(`${Frame.getDateTime()} ${this.type}`, this.type),
+            new TableDataColumn(`${Frame.getDateTime()}${typeLabel ? ` ${typeLabel}` : ''}`, this.type),
             new TableDataColumn(`${this.slaveAddress} = 0x${Converters.byteToHex(this.slaveAddress!)}`, this.type),
             new TableDataColumn(FunctionCodes.getDescription(this.functionCode), FunctionCodes.isError(this.functionCode || 0) ? 'error' : this.type),
             new TableDataColumn(this.getDataLength().toString(), this.type),
-            new TableDataColumn(this.getDataAsText(), this.isNoValidDataFormat() ? 'error' : this.type),
-            this.type === 'error' ? new TableDataColumn('', this.type) : new TableColumnButton('To send form', () => Dom.sendForm.setFormData(this)),
+            new TableDataColumn(this.getDataAsText(), `${this.isNoValidDataFormat() ? 'error' : this.type} data`),
+            this.type === 'error'
+                ? new TableDataColumn('', `${this.type} data`)
+                : new TableColumnButton('📝 To send form', () => Dom.fillSendForm(this.slaveAddress, this.functionCode, this.hexData)),
         ];
     }
 
@@ -52,15 +56,14 @@ export class Frame {
         } else if (this.isUnknownFunctionCodeStrategy()) {
             return `No strategy to format data field. Raw data field is: 0x${this.hexData}`;
         } else if (this.isNoValidDataFormat()) {
-            return `This frame format does not fit to any known strategies: 
-            ${Frame.conditionalText(!!this.masterRequest?.error, `masterRequestError=${this.masterRequest?.error}; `)}
-            ${Frame.conditionalText(!!this.slaveResponse?.error, `slaveResponseError=${this.slaveResponse?.error}; `)}
-            raw data: 0x${this.hexData}`;
+            return `This frame format does not fit any known strategy:\n` +
+                Frame.conditionalText(!!this.masterRequest?.error, `masterRequestError=${this.masterRequest?.error}; `) +
+                Frame.conditionalText(!!this.slaveResponse?.error, `slaveResponseError=${this.slaveResponse?.error}; `) +
+                `raw data: 0x${this.hexData}`;
         } else {
-            return `Valid frame: 
-            ${Frame.conditionalText(!!this.masterRequest?.object, `masterRequest=${JSON.stringify(this.masterRequest?.object)}; `)}
-            ${Frame.conditionalText(!!this.slaveResponse?.object, `slaveResponse=${JSON.stringify(this.slaveResponse?.object)}; `)}
-            `;
+            return `Valid frame:\n` +
+                Frame.conditionalText(!!this.masterRequest?.object, `masterRequest=${JSON.stringify(this.masterRequest?.object)}; `) +
+                Frame.conditionalText(!!this.slaveResponse?.object, `slaveResponse=${JSON.stringify(this.slaveResponse?.object)}; `).trim();
         }
     }
 

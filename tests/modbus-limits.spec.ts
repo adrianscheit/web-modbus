@@ -1,4 +1,4 @@
-import {MODBUS_ASCII_MAX_ADU_CHARS, modbusRtuT35Ms} from "./modbus-limits";
+import {MODBUS_ASCII_MAX_ADU_CHARS, MODBUS_MAX_DATA_FIELD_BYTES, modbusRtuT35Ms} from "../src/modbus-limits";
 
 describe('modbusRtuT35Ms', () => {
     test('uses 3.5 character times up to 19200 baud', () => {
@@ -17,5 +17,9 @@ describe('modbusRtuT35Ms', () => {
 describe('Modbus ASCII limits', () => {
     test('maximum ASCII ADU is 513 characters', () => {
         expect(MODBUS_ASCII_MAX_ADU_CHARS).toBe(513);
+    });
+
+    test('maximum data field is 252 bytes', () => {
+        expect(MODBUS_MAX_DATA_FIELD_BYTES).toBe(252);
     });
 });

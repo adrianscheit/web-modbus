@@ -1,6 +1,6 @@
-import {AsciiModeStrategy} from "./ascii-mode-strategy";
-import {Converters} from "../converters";
-import {ReportType} from "./mode-startegy";
+import {AsciiModeStrategy} from "../src/mode/ascii-mode-strategy";
+import {Converters} from "../src/converters";
+import {ReportType} from "../src/mode/mode-startegy";
 
 describe('AsciiModeStrategy', () => {
     const validFrameBytes = [4, 1, 0, 10, 0, 0x0D];

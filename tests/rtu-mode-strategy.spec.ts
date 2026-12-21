@@ -1,6 +1,6 @@
-import {RtuModeStrategy} from "./rtu-mode-strategy";
-import {ReportType} from "./mode-startegy";
-import {modbusRtuT35Ms} from "../modbus-limits";
+import {RtuModeStrategy} from "../src/mode/rtu-mode-strategy";
+import {ReportType} from "../src/mode/mode-startegy";
+import {modbusRtuT35Ms} from "../src/modbus-limits";
 
 describe('RtuModeStrategy', () => {
     const validFrame = [0x04, 0x01, 0x00, 0x0A, 0x00, 0x0D, 0xdd, 0x98];

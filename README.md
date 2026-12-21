@@ -21,8 +21,10 @@ Currently it is without a license, so legally the default policy is applicable (
 - Modbus BUS will be empty if master is disconnected or malfunctioning
 
 ### Done
-- opening serial port
+- opening serial port and disconnecting cleanly
 - sniffing functionality
+- sending frames: known function codes are available in a select (with a custom function code option for any value 0-255), the hex data field is validated and framed with CRC (RTU) or LRC (ASCII) automatically
+- UI sections for sending and sniffing are only shown while a serial connection is open
 - handling errors in the incomming data
 - handling fragmentation of the incoming frames
 - protocol-bounded, error-tolerant framing for RTU and ASCII (see below)
@@ -57,7 +59,6 @@ Links to the official specification documents published by the Modbus Organizati
 Check the Modbus Organization site for the current official versions and terms before reusing or redistributing any specification document.
 
 ### TODO
-- sending any frames, also with unknown function-codes and forbidden slave addresses
 - assigning data types to a specific slave addresses and its registries addresses
 - improve test coverage for DOM-coupled decoding modules (protocol framing tests are run with `bun test --coverage`)
 
@@ -74,8 +75,13 @@ bun test # tests
 bun run test # typecheck + tests
 bun test --coverage # tests with coverage
 bun run build # bundle src/main.ts -> pages/main.js
-bun start # build and serve pages
+bun start # serve pages on http://localhost:8080 and open the browser
+bun run dev # same server with live reload, without opening a browser (set PORT to change port)
 ```
+
+Both `bun start` and `bun run dev` serve `pages/` via Bun's built-in HTTP server with a small Server-Sent Events live-reload endpoint (no `http-server` needed). They rebuild `pages/main.js` when `src/` changes and reload the browser when `src/` or non-generated files in `pages/` change. No extra dependencies or inline scripts are used, so the page CSP stays strict; the live-reload script is injected only by the dev server as a same-origin external script.
+
+Project layout: browser code is in `src/`, unit tests are in `tests/`, local dev/tooling scripts are in `scripts/`, and the deployable static site is `pages/`.
 
 Contributors and AI agents should also follow [AGENTIC.md](AGENTIC.md) for security, protocol-quality and testing practices.
 

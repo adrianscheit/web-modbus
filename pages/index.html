@@ -17,123 +17,159 @@
 </head>
 
 <body>
-    <p>
-        Notice:
+    <header class="app-header">
+        <h1>WEB Modbus</h1>
+        <p>Modbus RTU / ASCII sniffer and frame sender over Web Serial.</p>
+    </header>
+
+    <details class="notice">
+        <summary>ℹ️ Notice &amp; limitations</summary>
         <ul>
-            <li>This page does not use cookies.</li>
-            <li>This page does not save any user data.</li>
-            <li>This page is not any comercial page.</li>
-            <li>Source code is avaliable here: https://github.com/adrianscheit/web-modbus</li>
-            <li>This software cannot detect end of RTU frame based on the standard 3.5B timeout, because it does not run in a real-time environement</li>
+            <li>This page does not use cookies and does not save any user data.</li>
+            <li>This page is not a commercial page. Source code: <a href="https://github.com/adrianscheit/web-modbus" rel="noopener noreferrer">github.com/adrianscheit/web-modbus</a></li>
+            <li>The RTU frame end is detected with the standard t3.5 silence timeout approximation. Browsers are not real-time environments, so exact character timing cannot be guaranteed.</li>
         </ul>
-    </p>
-    <h2 class="error"></h2>
-    <h2 class="success"></h2>
-    <section>
-        <form name="serial">
-            <fieldset>
-                <legend>Serial connection</legend>
-                <label>
-                    Modbus mode:
-                    <select name="mode" required>
-                        <option>RTU</option>
-                        <option>ASCII</option>
-                        <option disabled>TCP</option>
-                    </select>
-                </label>
-                <label>
-                    baudRate:
-                    <input type="number" name="baudRate" list="baudRate" min="300" max="10000000" step="1" required />
-                    <datalist id="baudRate">
-                        <option>300</option>
-                        <option>600</option>
-                        <option>1200</option>
-                        <option>2400</option>
-                        <option>4800</option>
-                        <option>9600</option>
-                        <option>14400</option>
-                        <option>19200</option>
-                        <option>38400</option>
-                        <option>57600</option>
-                        <option>76800</option>
-                        <option>115200</option>
-                        <option>128000</option>
-                        <option>125000</option>
-                        <option>230400</option>
-                        <option>250000</option>
-                        <option>256000</option>
-                        <option>460800</option>
-                        <option>500000</option>
-                        <option>921600</option>
-                        <option>1000000</option>
-                        <option>1500000</option>
-                        <option>2000000</option>
-                        <option>5000000</option>
-                        <option>10000000</option>
-                    </datalist>
-                </label>
-                <label>
-                    parity:
-                    <select name="parity" required>
-                        <option>none</option>
-                        <option>even</option>
-                        <option>odd</option>
-                    </select>
-                </label>
-                <input type="submit" />
+    </details>
+
+    <div class="status">
+        <p class="error" role="alert" hidden></p>
+        <p class="success" role="status" hidden></p>
+    </div>
+
+    <main>
+        <section class="card" id="connectionSection">
+            <div class="card-header">
+                <h2>🔌 Serial connection</h2>
+                <button type="button" id="disconnectButton" hidden>⏏️ Disconnect</button>
+            </div>
+            <form name="serial">
+                <fieldset>
+                    <div class="form-row">
+                        <label>
+                            Modbus mode
+                            <select name="mode" required>
+                                <option>RTU</option>
+                                <option>ASCII</option>
+                                <option disabled>TCP</option>
+                            </select>
+                        </label>
+                        <label>
+                            Baud rate
+                            <input type="number" name="baudRate" list="baudRateList" min="300" max="10000000" step="1" value="9600" required />
+                            <datalist id="baudRateList">
+                                <option>300</option>
+                                <option>600</option>
+                                <option>1200</option>
+                                <option>2400</option>
+                                <option>4800</option>
+                                <option>9600</option>
+                                <option>14400</option>
+                                <option>19200</option>
+                                <option>38400</option>
+                                <option>57600</option>
+                                <option>76800</option>
+                                <option>115200</option>
+                                <option>128000</option>
+                                <option>125000</option>
+                                <option>230400</option>
+                                <option>250000</option>
+                                <option>256000</option>
+                                <option>460800</option>
+                                <option>500000</option>
+                                <option>921600</option>
+                                <option>1000000</option>
+                                <option>1500000</option>
+                                <option>2000000</option>
+                                <option>5000000</option>
+                                <option>10000000</option>
+                            </datalist>
+                        </label>
+                        <label>
+                            Parity
+                            <select name="parity" required>
+                                <option>none</option>
+                                <option>even</option>
+                                <option>odd</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="primary">🔌 Connect</button>
+                    </div>
+                    <p class="hint">Data bits: 8 for RTU, 7 for ASCII. Stop bits: 2 without parity, 1 with parity.</p>
+                </fieldset>
+            </form>
+        </section>
+
+        <section class="card" id="sendSection" hidden>
+            <div class="card-header">
+                <h2>📤 Send frame</h2>
+            </div>
+            <form name="send">
+                <fieldset>
+                    <p class="warning">If there is already a master on the bus, sending a frame can cause a collision.</p>
+                    <div class="form-row">
+                        <label>
+                            Slave address
+                            <input type="number" name="slaveAddress" min="0" max="255" step="1" value="1" required />
+                        </label>
+                        <label>
+                            Function code
+                            <select name="functionCodeChoice" required></select>
+                        </label>
+                        <label id="customFunctionCodeLabel" hidden>
+                            Custom function code
+                            <input type="number" name="customFunctionCode" min="0" max="255" step="1" placeholder="0-255" />
+                        </label>
+                    </div>
+                    <label>
+                        Data field (hex)
+                        <textarea name="hexData" rows="2" maxlength="2048" placeholder="e.g. 00 0A 00 0D"></textarea>
+                    </label>
+                    <div class="form-actions">
+                        <button type="submit" class="primary">📤 Send</button>
+                    </div>
+                    <p class="hint">Hex bytes may be separated by spaces, e.g. <code>00 0A 00 0D</code>. The function code can be any value 0-255; CRC (RTU) or LRC (ASCII) is added automatically.</p>
+                </fieldset>
+            </form>
+        </section>
+
+        <section class="card" id="snifferSection" hidden>
+            <div class="card-header">
+                <h2>📡 Sniffed frames</h2>
+                <div class="actions">
+                    <button type="button" id="downloadSnifferButton">⬇️ Download CSV</button>
+                    <button type="button" id="clearSnifferButton">🗑️ Clear</button>
+                </div>
+            </div>
+            <fieldset class="options">
+                <legend>Decode registers as (applies to newly received frames)</legend>
+                <div class="checkbox-row">
+                    <label><input type="checkbox" name="Uint8" />Uint8</label>
+                    <label><input type="checkbox" name="Int8" />Int8</label>
+                    <label><input type="checkbox" name="Uint16" />Uint16</label>
+                    <label><input type="checkbox" checked name="Int16" />Int16</label>
+                    <label><input type="checkbox" name="Uint32" />Uint32</label>
+                    <label><input type="checkbox" name="Int32" />Int32</label>
+                    <label><input type="checkbox" checked name="Float32" />Float32</label>
+                    <label><input type="checkbox" name="Float64" />Float64</label>
+                </div>
             </fieldset>
-        </form>
-    </section>
-    <section>
-        <form name="send">
-            <fieldset>
-                <legend>Send any frame:</legend>
-                <p>If there is already a master on the bus, this operation can cause a frame colision on the bus.</p>
-                <label>
-                    Slave address:
-                    <input type="number" name="slaveAddress" min="0" max="255" step="1" required />
-                </label>
-                <label>
-                    Function code:
-                    <input id="functionCode" type="number" name="functionCode" list="functionCodeList" min="0" max="255" step="1" required />
-                    <datalist id="functionCodeList"></datalist>
-                </label>
-                <label>
-                    Data field (hex):
-                    <textarea name="hexData" maxlength="2048"></textarea>
-                </label>
-                <input type="submit" />
-            </fieldset>
-        </form>
-    </section>
-    <section>
-        <fieldset>
-            <legend>Sniffer options</legend>
-            <button type="button" id="downloadSnifferButton">Download all sniffed data</button>
-            <button type="button" id="clearSnifferButton">Clear all sniffed data</button>
-            <label><input type="checkbox" name="Uint8" />Uint8</label>
-            <label><input type="checkbox" name="Int8" />Int8</label>
-            <label><input type="checkbox" name="Uint16" />Uint16</label>
-            <label><input type="checkbox" checked name="Int16" />Int16</label>
-            <label><input type="checkbox" name="Uint32" />Uint32</label>
-            <label><input type="checkbox" name="Int32" />Int32</label>
-            <label><input type="checkbox" checked name="Float32" />Float32</label>
-            <label><input type="checkbox" name="Float64" />Float64</label>
-        </fieldset>
-        <table>
-            <thead>
-                <tr>
-                    <th>Timestamp</th>
-                    <th>Slave address</th>
-                    <th>Function</th>
-                    <th>Data length</th>
-                    <th>Data</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </section>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Slave address</th>
+                            <th>Function</th>
+                            <th>Data length</th>
+                            <th>Data</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 
     <script src="main.js"></script>
 </body>

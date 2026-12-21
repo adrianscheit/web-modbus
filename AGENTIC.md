@@ -17,14 +17,14 @@ This repository is a small, static, browser-based Modbus RTU/ASCII sniffer. It h
 - **Protocol limits in one place**: keep Modbus limits and timing in `src/modbus-limits.ts` (RTU/ASCII sizes, t3.5 helper). Do not reintroduce arbitrary magic limits such as the old 2300-byte RTU buffer.
 - **Tolerant sniffer semantics**: RTU framing intentionally recovers CRC-valid frames embedded in noise within the maximum 256-byte ADU window and reports invalid/overflow bytes as errored. ASCII parsing is strict about hex digits, LRC, payload length and CR LF framing while resynchronizing on `:`. Document behavior changes in `README.md`.
 - **Non-real-time limitations**: browser timers and Web Serial chunking cannot guarantee exact t3.5/t1.5 timing. Keep the small timer guard documented; do not claim strict conformance timing.
-- **Pure protocol modules**: keep `src/mode/*` free of DOM dependencies. `ModeStrategy.receive()` must handle malformed wire data by reporting errors, not throwing. `send()` should validate byte values.
+- **Pure protocol modules**: keep `src/mode/*` and `src/send-frame.ts` free of DOM dependencies. `ModeStrategy.receive()` must handle malformed wire data by reporting errors, not throwing. `send()` should validate byte values. Send frame input validation (slave address, function code, hex data field) belongs in `src/send-frame.ts` and is unit-tested.
 - **TypeScript strictness**: the project uses `strict: true`. Run `bunx tsc --noEmit` via `bun run test` before finishing; do not weaken tsconfig or add `any` to silence real errors.
 - **Tests**:
-  - Place `*.spec.ts` files next to the code and use Bun's Jest-compatible globals (`describe`, `test`, `expect`, `jest.fn()`, fake timers).
+  - Place `*.spec.ts` files in `tests/` and use Bun's Jest-compatible globals (`describe`, `test`, `expect`, `jest.fn()`, fake timers).
   - Cover valid frames, malformed input, minimum/maximum boundaries, overflow, fragmentation, noise recovery and reconvergence.
   - Use fake timers for timeout tests and clean them up in `afterEach`/end of test; avoid real sleeps.
   - Keep 100% function/line coverage for the pure protocol modules (`bun test --coverage`).
-- **Build artifact**: `pages/main.js` is generated and gitignored. Do not edit it by hand; update `src/` and run `bun run build`.
+- **Build artifact and tooling**: `pages/main.js` is generated and gitignored. Do not edit it by hand; update `src/` and run `bun run build`. Browser code lives in `src/`, unit tests in `tests/`, and local tooling such as `scripts/dev-server.ts` in `scripts/` (not bundled or deployed).
 - **Docs and examples**: update `README.md`, `AGENTIC.md` and, when protocol behavior changes, the manual examples in `src/inline-int-spec.ts`. Keep existing code style (4 spaces, semicolons, imports without spaces inside braces).
 
 ## Required validation before finishing

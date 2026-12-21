@@ -3,50 +3,72 @@
 import {ModeStrategy, ReportType} from "./mode/mode-startegy";
 import {clearSniffingTable, Dom, downloadAllSniffedEntries, insertFrameRow} from "./dom";
 import {Frame} from "./frame";
-import {FunctionCodes} from "./function-codes";
 import {RtuModeStrategy} from "./mode/rtu-mode-strategy";
 import {AsciiModeStrategy} from "./mode/ascii-mode-strategy";
+import {buildSendFrame} from "./send-frame";
 
-const serial: Serial = navigator.serial;
+const serial: Serial | undefined = navigator.serial;
 if (!serial) {
-    Dom.reportError('No WEB Serial API support in this browser. Use current desktop version of Edge, Chrome or Opera.');
+    Dom.reportError('No Web Serial API support in this browser. Use a current desktop version of Edge, Chrome or Opera.');
     Dom.serialForm.setFieldsetDisabled(true);
 }
 
 Dom.clearSnifferButton.addEventListener('click', () => clearSniffingTable());
 Dom.downloadSnifferButton.addEventListener('click', () => downloadAllSniffedEntries());
+Dom.setupFunctionCodeSelect();
 
 const getModeReport = (bytes: number[], type: ReportType): void =>
     insertFrameRow(new Frame(bytes, type));
 
+let send: ((bytes: number[]) => Promise<void>) | undefined = undefined;
+let disconnect: (() => Promise<void>) | undefined = undefined;
 
-Dom.serialForm.submit = (formData) => {
-    formData.baudRate = +formData.baudRate;
-    formData.stopBits = formData.parity !== 'none' ? 1 : 2;
-    formData.dataBits = formData.mode === 'ASCII' ? 7 : 8;
-    start(formData, formData.mode === 'ASCII' ? new AsciiModeStrategy(getModeReport) : new RtuModeStrategy(getModeReport, formData.baudRate));
-};
+Dom.disconnectButton.addEventListener('click', () => {
+    if (!disconnect) {
+        return;
+    }
+    Dom.disconnectButton.disabled = true;
+    Dom.disconnectButton.textContent = '⏳ Disconnecting…';
+    void disconnect();
+});
 
-let send: ((bytest: number[]) => Promise<void>) | undefined = undefined;
-
-const start = async (serialOptions: SerialOptions, mode: ModeStrategy) => {
+const start = async (serialOptions: SerialOptions, mode: ModeStrategy, connectionLabel: string) => {
     Dom.clearError();
     Dom.serialForm.setFieldsetDisabled(true);
+    let serialPort: SerialPort | undefined;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
-        const serialPort: SerialPort = await serial.requestPort();
-        await serialPort.open(serialOptions);
-        Dom.successText.setText(`Connected successfully`);
+        const port: SerialPort = await serial!.requestPort();
+        serialPort = port;
+        await port.open(serialOptions);
 
+        let closing = false;
         send = async (bytes: number[]) => {
             const rawFrame = mode.send(bytes);
-            const writer = serialPort.writable!.getWriter();
-            await writer.write(rawFrame);
-            writer.releaseLock();
-            Dom.successText.setText(`Sent successfully at ${Frame.getDateTime()}`);
-        }
+            if (!port.writable) {
+                throw new Error('Serial port is not writable.');
+            }
+            const writer = port.writable.getWriter();
+            try {
+                await writer.write(rawFrame);
+            } finally {
+                writer.releaseLock();
+            }
+        };
+        disconnect = async () => {
+            closing = true;
+            try {
+                await reader?.cancel();
+            } catch {
+                // The reader may already be released when the device disappears.
+            }
+        };
 
-        while (serialPort.readable) {
-            const reader: ReadableStreamDefaultReader<Uint8Array> = serialPort.readable.getReader();
+        Dom.setConnected(true);
+        Dom.successText.setText(`✅ Connected: ${connectionLabel}`);
+
+        while (port.readable && !closing) {
+            reader = port.readable.getReader();
             try {
                 while (true) {
                     const {value, done} = await reader.read();
@@ -56,35 +78,94 @@ const start = async (serialOptions: SerialOptions, mode: ModeStrategy) => {
                     mode.receive(value);
                 }
             } catch (error) {
-                reportError(error);
+                if (!closing) {
+                    Dom.reportError(error);
+                }
             } finally {
                 reader.releaseLock();
+                reader = undefined;
             }
         }
-        await serialPort.close();
     } catch (e: any) {
-        Dom.reportError(e.message || e.toString());
+        Dom.reportError(e?.message || String(e));
     } finally {
         send = undefined;
+        disconnect = undefined;
+        if (serialPort) {
+            try {
+                await serialPort.close();
+            } catch (e: any) {
+                if (e?.name !== 'InvalidStateError') {
+                    Dom.reportError(e?.message || String(e));
+                }
+            }
+        }
+        Dom.setConnected(false);
         Dom.serialForm.setFieldsetDisabled(false);
-        Dom.successText.setText(``);
+        Dom.clearSuccess();
     }
 };
 
-[...FunctionCodes.descriptions.keys()].forEach((code: number) => Dom.addFunctionCodeListOption(code));
-
-Dom.sendForm.submit = (formData) => {
-    formData.slaveAddress = +formData.slaveAddress;
-    formData.functionCode = +formData.functionCode;
-    formData.hexData = formData.hexData.toString().replaceAll(/[\n\r\s]+/gm, '');
-    let data = (formData.hexData.length & 1 ? '0' : '') + formData.hexData;
-    const bytes: number[] = [];
-    for (let i = 0; i < data.length; i += 2) {
-        bytes.push(parseInt(data.substring(i, i + 2), 16));
+Dom.serialForm.submit = (formData) => {
+    Dom.clearError();
+    Dom.clearSuccess();
+    const baudRate = Number(formData.baudRate);
+    if (!Number.isFinite(baudRate) || baudRate <= 0) {
+        Dom.reportError(`Invalid baud rate: ${formData.baudRate}`);
+        return;
     }
-    const frameBytes: number[] = [formData.slaveAddress, formData.functionCode, ...bytes];
-    insertFrameRow(new Frame([...frameBytes], 'send'));
-    send?.(frameBytes);
+    const modeName = formData.mode;
+    const serialOptions: SerialOptions = {
+        baudRate,
+        parity: formData.parity,
+        stopBits: formData.parity !== 'none' ? 1 : 2,
+        dataBits: modeName === 'ASCII' ? 7 : 8,
+    };
+    let mode: ModeStrategy;
+    try {
+        mode = modeName === 'ASCII'
+            ? new AsciiModeStrategy(getModeReport)
+            : new RtuModeStrategy(getModeReport, baudRate);
+    } catch (e: any) {
+        Dom.reportError(e?.message || String(e));
+        return;
+    }
+    const connectionLabel = `${modeName} · ${serialOptions.baudRate} baud · parity ${serialOptions.parity} · ${serialOptions.dataBits} data bits · ${serialOptions.stopBits} stop bits`;
+    void start(serialOptions, mode, connectionLabel);
 };
 
-// intTest();
+Dom.sendForm.submit = async (formData) => {
+    if (!send) {
+        Dom.reportError('Connect to a serial port before sending a frame.');
+        return;
+    }
+    let frameBytes: number[];
+    try {
+        const customFunctionCode = formData.customFunctionCode.trim();
+        const functionCode = formData.functionCodeChoice === 'custom'
+            ? (customFunctionCode === '' ? Number.NaN : Number(customFunctionCode))
+            : Number(formData.functionCodeChoice);
+        frameBytes = buildSendFrame({
+            slaveAddress: Number(formData.slaveAddress),
+            functionCode,
+            hexData: formData.hexData,
+        });
+    } catch (e: any) {
+        Dom.reportError(e?.message || String(e));
+        return;
+    }
+    Dom.clearError();
+    Dom.clearSuccess();
+    Dom.sendForm.setFieldsetDisabled(true);
+    try {
+        await send(frameBytes);
+        insertFrameRow(new Frame([...frameBytes], 'send'));
+        Dom.successText.setText(`✅ Frame sent at ${Frame.getDateTime()}`);
+    } catch (e: any) {
+        Dom.reportError(e?.message || String(e));
+    } finally {
+        if (!Dom.sendSection.hidden) {
+            Dom.sendForm.setFieldsetDisabled(false);
+        }
+    }
+};
