@@ -1,8 +1,9 @@
-import {AddressWatchMatcher, DEFAULT_WATCH_FORMAT, formatByteSize, parseAddressWatch, WATCH_FORMATS, type AddressWatchInput, type WatchMatch} from "./address-watch";
+import {AddressWatchMatcher, DEFAULT_WATCH_FORMAT, formatByteSize, parseAddressWatch, WATCH_FORMATS, type AddressWatch, type AddressWatchInput, type WatchMatch} from "./address-watch";
 import {Converters} from "./converters";
 import {DEFAULT_REGISTER_DECODE_TYPES, REGISTER_DATA_TYPES, type DecodeOptions} from "./data-field-strategy";
 import {Frame} from "./frame";
 import {FunctionCodes} from "./function-codes";
+import {serializeSettings, type Settings, type SettingsInput} from "./settings";
 import {SnifferLog} from "./sniffer-log";
 
 export class TableDataColumn {
@@ -123,6 +124,13 @@ export const removeAddressWatch = (index: number): void => {
     watchMatcher.remove(index);
     Dom.renderWatchList();
 };
+export const getAddressWatches = (): readonly AddressWatch[] => watchMatcher.list;
+export const setAddressWatches = (watches: readonly AddressWatch[]): void => {
+    watchMatcher.clear();
+    watches.forEach((watch) => watchMatcher.add(watch));
+    watchMatcher.clearPending();
+    Dom.renderWatchList();
+};
 export const downloadAllSniffedEntries = (): void => {
     const csvString = snifferLog.toCsv(csvHeader);
     const blob = new Blob([csvString], {type: 'text/csv;charset=utf-8'});
@@ -130,6 +138,17 @@ export const downloadAllSniffedEntries = (): void => {
     const a = document.createElement('a');
     a.setAttribute('href', url);
     a.setAttribute('download', `sniffed data ${Frame.getSafeDateTime()}.csv`);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+};
+export const downloadSettingsFile = (settings: Settings): void => {
+    const blob = new Blob([serializeSettings(settings)], {type: 'application/json;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.setAttribute('download', `web-modbus settings ${Frame.getSafeDateTime()}.json`);
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -159,11 +178,16 @@ class DomForm<T> {
         return data as T;
     }
 
-    setFormData(data: Partial<Record<keyof T, string | number>>): void {
+    setFormData(data: Partial<Record<keyof T, string | number | boolean>>): void {
         Array.from(this.element.elements).forEach((field) => {
             const input = field as HTMLInputElement;
-            const value = (data as Record<string, string | number | undefined>)[input.name];
-            if (value !== undefined) {
+            const value = (data as Record<string, string | number | boolean | undefined>)[input.name];
+            if (value === undefined) {
+                return;
+            }
+            if (input.type === 'checkbox') {
+                input.checked = Boolean(value);
+            } else {
                 input.value = String(value);
             }
         });
@@ -229,6 +253,9 @@ export class Dom {
     })();
     static readonly downloadSnifferButton = document.getElementById('downloadSnifferButton')!;
     static readonly clearSnifferButton = document.getElementById('clearSnifferButton')!;
+    static readonly importSettingsButton = document.getElementById('importSettingsButton') as HTMLButtonElement;
+    static readonly exportSettingsButton = document.getElementById('exportSettingsButton') as HTMLButtonElement;
+    static readonly settingsFileInput = document.getElementById('settingsFileInput') as HTMLInputElement;
     static readonly disconnectButton = document.getElementById('disconnectButton') as HTMLButtonElement;
     static readonly sendSection = document.getElementById('sendSection')!;
     static readonly snifferSection = document.getElementById('snifferSection')!;
@@ -376,7 +403,47 @@ export class Dom {
         this.disconnectButton.hidden = !connected;
         this.disconnectButton.disabled = false;
         this.disconnectButton.textContent = '⏏️ Disconnect';
+        this.importSettingsButton.hidden = connected;
+        this.exportSettingsButton.hidden = !connected;
         this.sendForm.setFieldsetDisabled(false);
+    }
+
+    static getSettingsInput(): SettingsInput {
+        return {
+            connection: {
+                ...this.serialForm.getFormData(),
+                simulateTraffic: getInputChecked('simulateTraffic'),
+            },
+            send: this.sendForm.getFormData(),
+            registerDataTypes: REGISTER_DATA_TYPES.filter((name) => getInputChecked(name)),
+            watches: getAddressWatches(),
+        };
+    }
+
+    static applySettings(settings: Settings): void {
+        this.serialForm.setFormData({
+            source: settings.connection.source,
+            mode: settings.connection.mode,
+            baudRate: settings.connection.baudRate,
+            parity: settings.connection.parity,
+            dataBits: settings.connection.dataBits,
+            stopBits: settings.connection.stopBits,
+        });
+        const simulateTraffic = document.querySelector<HTMLInputElement>('input[type=checkbox][name="simulateTraffic"]');
+        if (simulateTraffic) {
+            simulateTraffic.checked = settings.connection.simulateTraffic;
+        }
+        this.syncSourceFields();
+        this.sendForm.setFormData(settings.send);
+        this.syncFunctionCodeFields();
+        const decodeTypes = new Set<string>(settings.decode.registerDataTypes);
+        REGISTER_DATA_TYPES.forEach((format) => {
+            const checkbox = document.querySelector<HTMLInputElement>(`input[type=checkbox][name="${format}"]`);
+            if (checkbox) {
+                checkbox.checked = decodeTypes.has(format);
+            }
+        });
+        setAddressWatches(settings.watches);
     }
 
     private static syncFunctionCodeFields(focus = false): void {

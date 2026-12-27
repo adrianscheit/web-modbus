@@ -134,4 +134,79 @@ test.describe('WEB Modbus page', () => {
         expect(csv).toContain('"watch: Meter float"');
         expect(csv).toContain('Float32 @ 0 (0x0000) = 10');
     });
+
+    test('imports settings JSON to start simulation and exports settings without disconnecting', async ({page}) => {
+        await page.goto('/');
+        await expect(page.locator('#importSettingsButton')).toBeVisible();
+        await expect(page.locator('#exportSettingsButton')).toBeHidden();
+
+        const settings = {
+            version: 1,
+            connection: {
+                source: 'simulation',
+                mode: 'ASCII',
+                baudRate: 19200,
+                parity: 'even',
+                dataBits: 'standard',
+                stopBits: 'standard',
+                simulateTraffic: false,
+            },
+            send: {
+                slaveAddress: '2',
+                functionCodeChoice: 'custom',
+                customFunctionCode: '65',
+                hexData: '00 01',
+            },
+            decode: {registerDataTypes: ['Uint16', 'Float32']},
+            watches: [{label: 'Meter float', slaveAddress: 1, address: 0, format: 'Float32'}],
+        };
+        await page.locator('#settingsFileInput').setInputFiles({
+            name: 'settings.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(settings)),
+        });
+
+        await expect(page.locator('p.success')).toContainText('Simulated network · ASCII · 19200 baud');
+        await expect(page.locator('#sendSection')).toBeVisible();
+        await expect(page.locator('#importSettingsButton')).toBeHidden();
+        await expect(page.locator('#exportSettingsButton')).toBeVisible();
+        await expect(page.locator('select[name=mode]')).toHaveValue('ASCII');
+        await expect(page.locator('input[name=simulateTraffic]')).not.toBeChecked();
+        await expect(page.locator('form[name=send] input[name=slaveAddress]')).toHaveValue('2');
+        await expect(page.locator('form[name=send] select[name=functionCodeChoice]')).toHaveValue('custom');
+        await expect(page.locator('#customFunctionCodeLabel')).toBeVisible();
+        await expect(page.locator('form[name=send] input[name=customFunctionCode]')).toHaveValue('65');
+        await expect(page.locator('form[name=send] textarea[name=hexData]')).toHaveValue('00 01');
+        await expect(page.locator('#watchList')).toContainText('Meter float — slave 1, address 0 (0x0000), Float32');
+        await expect(page.locator('#decodeFormatOptions input[name=Uint16]')).toBeChecked();
+        await expect(page.locator('#decodeFormatOptions input[name=Float32]')).toBeChecked();
+        await expect(page.locator('#decodeFormatOptions input[name=Int16]')).not.toBeChecked();
+
+        const downloadPromise = page.waitForEvent('download');
+        await page.locator('#exportSettingsButton').click();
+        const download = await downloadPromise;
+        expect(download.suggestedFilename()).toMatch(/^web-modbus settings .*\.json$/);
+        const stream = await download.createReadStream();
+        const chunks: Buffer[] = [];
+        for await (const chunk of stream) {
+            chunks.push(Buffer.from(chunk));
+        }
+        const exported = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        expect(exported).toEqual(settings);
+        // Exporting settings must not disconnect the session.
+        await expect(page.locator('#sendSection')).toBeVisible();
+        await expect(page.locator('#disconnectButton')).toBeVisible();
+    });
+
+    test('rejects an invalid settings file without starting a connection', async ({page}) => {
+        await page.goto('/');
+        await page.locator('#settingsFileInput').setInputFiles({
+            name: 'bad.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from('{"version":1}'),
+        });
+        await expect(page.locator('p.error')).toContainText('Invalid settings');
+        await expect(page.locator('#sendSection')).toBeHidden();
+        await expect(page.locator('#importSettingsButton')).toBeVisible();
+    });
 });

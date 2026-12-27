@@ -23,4 +23,10 @@ describe('pages/index.html', () => {
     test('loads the generated bundle with a cache-busting query', () => {
         expect(html).toMatch(/<script src="main\.js\?v=\d+"><\/script>/);
     });
+
+    test('shows the settings import button only when disconnected and export only when connected', () => {
+        expect(html).toMatch(/<button[^>]*id="importSettingsButton"[^>]*>📂 Import settings<\/button>/);
+        expect(html).toMatch(/<button[^>]*id="exportSettingsButton"[^>]*hidden[^>]*>💾 Export settings<\/button>/);
+        expect(html).toMatch(/<input[^>]*type="file"[^>]*id="settingsFileInput"[^>]*hidden/);
+    });
 });

@@ -47,8 +47,13 @@
         <section class="card" id="connectionSection">
             <div class="card-header">
                 <h2>🔌 Connection</h2>
-                <button type="button" id="disconnectButton" hidden>⏏️ Disconnect</button>
+                <div class="actions">
+                    <button type="button" id="importSettingsButton">📂 Import settings</button>
+                    <button type="button" id="exportSettingsButton" hidden>💾 Export settings</button>
+                    <button type="button" id="disconnectButton" hidden>⏏️ Disconnect</button>
+                </div>
             </div>
+            <input type="file" id="settingsFileInput" accept="application/json,.json" hidden />
             <form name="serial">
                 <fieldset>
                     <div class="form-row">
@@ -231,7 +236,7 @@
 
     <!-- Bump the ?v query whenever main.js changes an HTML contract (table columns, form fields, options)
          so browsers do not pair a stale cached bundle with the updated page. -->
-    <script src="main.js?v=3"></script>
+    <script src="main.js?v=4"></script>
 </body>
 
 </html>

@@ -136,6 +136,16 @@ describe('address-watch', () => {
             expect(matcher.list.map((it) => it.label)).toEqual(['second']);
         });
 
+        test('clears all watches and pending reads', () => {
+            const matcher = new AddressWatchMatcher();
+            matcher.add(parseAddressWatch({label: 'A', slaveAddress: '', address: '0', format: 'Uint16'}));
+            matcher.add(parseAddressWatch({label: 'B', slaveAddress: '1', address: '1', format: 'Bool'}));
+            matcher.processFrame(new Frame([0x01, 0x03, 0x00, 0x00, 0x00, 0x01], 'send'));
+            matcher.clear();
+            expect(matcher.list).toEqual([]);
+            expect(matcher.processFrame(new Frame([0x01, 0x03, 0x04, 0x00, 0x01, 0x00, 0x02], ''))).toEqual([]);
+        });
+
         test('rejects invalid removal indexes', () => {
             const matcher = new AddressWatchMatcher();
             matcher.add(makeWatch());

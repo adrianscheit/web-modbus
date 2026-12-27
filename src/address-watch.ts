@@ -58,6 +58,8 @@ export interface WatchMatch {
 
 const MAX_WATCH_LABEL_LENGTH = 80;
 
+export const MAX_WATCHES = 100;
+
 const parseIntegerInRange = (text: string, min: number, max: number, name: string): number => {
     if (!/^\d+$/.test(text)) {
         throw new Error(`${name} must be an integer between ${min} and ${max}.`);
@@ -127,6 +129,11 @@ export class AddressWatchMatcher {
     }
 
     clearPending(): void {
+        this.pendingReads.clear();
+    }
+
+    clear(): void {
+        this.watches.length = 0;
         this.pendingReads.clear();
     }
 
@@ -311,5 +318,3 @@ export class AddressWatchMatcher {
         return watch.address >= startAddress && watch.address + span <= startAddress + quantity;
     }
 }
-
-const MAX_WATCHES = 100;

@@ -22,6 +22,8 @@ Currently it is without a license, so legally the default policy is applicable (
 - the page requires JavaScript; browsers with JavaScript disabled show a `<noscript>` notice
 
 ### Done
+- full-width layout so the sniffer table can use the whole window
+- settings import/export as JSON while disconnected/connected (see below)
 - opening serial port and disconnecting cleanly
 - serial connection settings default to the Modbus standard (8 data bits for RTU, 7 for ASCII; 2 stop bits without parity, 1 with parity) while allowing non-standard data/stop bit overrides for diagnosing misconfigured devices
 - sniffing functionality
@@ -59,6 +61,14 @@ In the **Watched addresses** fieldset of the sniffer section you can define labe
 - Read requests (FC01–FC04) do not contain values, so the response is correlated with the most recent read request for the same slave and function code. If the sniffer starts in the middle of a transaction, a response without a pending request cannot be mapped to addresses and produces no extracted row. Broadcast reads have no response.
 - Register formats apply to register functions (FC03/04/06/10) and map a watch address to register offset `(address - start) * 2` bytes; **Bool** applies to coil/discrete input functions (FC01/02/05/0F). Single-byte formats (Uint8/Int8) decode the high byte of the addressed register.
 - The extra **Type** column in the table (and in the CSV export) distinguishes `↓ received`, `↑ sent`, `⚠ invalid` and `🎯 extracted` rows. Extracted rows are included in the CSV download.
+
+### Settings import and export
+The connection card has a JSON settings button whose behavior depends on the connection state:
+
+- **Not connected** — **📂 Import settings** loads a JSON file with all user inputs (connection source, mode, baud rate, parity, data bits, stop bits, simulated traffic option, send form fields, register decode options and watched addresses) and starts the selected connection automatically. With **Connection source → Serial port** the browser still shows its port permission prompt; if the browser rejects the automatic port request, click **Connect**. Simulation mode starts immediately.
+- **Connected** — **💾 Export settings** downloads the current settings as `web-modbus settings <timestamp>.json` without disconnecting or interrupting the session.
+
+The imported file is untrusted input: the JSON is size-bounded and every field (function code, slave address, watch labels/addresses/formats, data decode types, hex data, baud rate) is validated before any value is applied to the forms. Invalid files show an error and leave the current configuration unchanged. Settings files are only read locally; nothing is uploaded.
 
 ### Simulation mode
 Select **Connection source → Simulated network (no serial port)** in the connection form to try the app without any hardware. No serial port is requested or opened, and simulation mode also works in browsers without the Web Serial API.

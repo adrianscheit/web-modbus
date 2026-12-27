@@ -1,12 +1,13 @@
 /// <reference types="w3c-web-serial" />
 
 import {ModeStrategy, ReportType} from "./mode/mode-strategy";
-import {addAddressWatch, clearPendingWatches, clearSniffingTable, Dom, downloadAllSniffedEntries, getDecodeOptions, getInputChecked, insertFrameRow} from "./dom";
+import {addAddressWatch, clearPendingWatches, clearSniffingTable, Dom, downloadAllSniffedEntries, downloadSettingsFile, getDecodeOptions, getInputChecked, insertFrameRow, type ConnectionFormData} from "./dom";
 import {Frame} from "./frame";
 import {RtuModeStrategy} from "./mode/rtu-mode-strategy";
 import {AsciiModeStrategy} from "./mode/ascii-mode-strategy";
 import {buildSendFrame} from "./send-frame";
 import {parseConnectionSource, resolveSerialLineOptions, type ConnectionSource, type SerialLineOptions} from "./serial-line-options";
+import {createSettings, MAX_SETTINGS_FILE_BYTES, parseSettingsJson} from "./settings";
 import {createDefaultSimulatedNetwork} from "./simulated-network";
 import {createSimulatedConnection} from "./simulation-connection";
 
@@ -54,6 +55,7 @@ interface ConnectionSession {
 let send: ((bytes: number[]) => Promise<void>) | undefined = undefined;
 let disconnect: (() => Promise<void>) | undefined = undefined;
 let simulationSession = false;
+let busy = false;
 
 Dom.disconnectButton.addEventListener('click', () => {
     if (!disconnect) {
@@ -154,6 +156,7 @@ const runSession = async (
     Dom.clearError();
     clearPendingWatches();
     Dom.serialForm.setFieldsetDisabled(true);
+    busy = true;
     try {
         const session = await open();
         send = session.send;
@@ -175,6 +178,7 @@ const runSession = async (
         send = undefined;
         disconnect = undefined;
         simulationSession = false;
+        busy = false;
         clearPendingWatches();
         Dom.setConnected(false);
         Dom.serialForm.setFieldsetDisabled(false);
@@ -182,7 +186,7 @@ const runSession = async (
     }
 };
 
-Dom.serialForm.submit = (formData) => {
+const connect = (formData: ConnectionFormData): void => {
     Dom.clearError();
     Dom.clearSuccess();
     let source: ConnectionSource;
@@ -227,6 +231,58 @@ Dom.serialForm.submit = (formData) => {
     }
     void runSession(lineLabel, () => openSerialConnection(serialOptions, mode), false);
 };
+
+Dom.serialForm.submit = connect;
+
+const importSettings = async (file: File): Promise<void> => {
+    Dom.clearError();
+    Dom.clearSuccess();
+    if (busy) {
+        Dom.reportError('Wait until the connection attempt has finished before importing settings.');
+        return;
+    }
+    if (file.size > MAX_SETTINGS_FILE_BYTES) {
+        Dom.reportError(`Settings file is too large (maximum ${MAX_SETTINGS_FILE_BYTES} bytes).`);
+        return;
+    }
+    let settings;
+    try {
+        settings = parseSettingsJson(await file.text());
+    } catch (e: any) {
+        Dom.reportError(e?.message || String(e));
+        return;
+    }
+    Dom.applySettings(settings);
+    connect(Dom.serialForm.getFormData());
+};
+
+Dom.importSettingsButton.addEventListener('click', () => {
+    if (busy) {
+        Dom.reportError('Wait until the connection attempt has finished before importing settings.');
+        return;
+    }
+    Dom.settingsFileInput.click();
+});
+
+Dom.settingsFileInput.addEventListener('change', () => {
+    const file = Dom.settingsFileInput.files?.[0];
+    Dom.settingsFileInput.value = '';
+    if (file) {
+        void importSettings(file);
+    }
+});
+
+Dom.exportSettingsButton.addEventListener('click', () => {
+    Dom.clearError();
+    Dom.clearSuccess();
+    try {
+        const settings = createSettings(Dom.getSettingsInput());
+        downloadSettingsFile(settings);
+        Dom.successText.setText(`✅ Settings exported at ${Frame.getDateTime()}`);
+    } catch (e: any) {
+        Dom.reportError(`Cannot export settings: ${e?.message || String(e)}`);
+    }
+});
 
 Dom.sendForm.submit = async (formData) => {
     if (!send) {
